@@ -1,3 +1,4 @@
+import os
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from app.core.config import settings
@@ -12,8 +13,8 @@ connect_args = {"check_same_thread": False} if is_sqlite else {
 engine_kwargs = {"connect_args": connect_args} if is_sqlite else {
     "connect_args": connect_args,
     "pool_pre_ping": True,      # test connection before use — catches stale conns
-    "pool_size": 5,             # keep 5 warm connections (Railway limits)
-    "max_overflow": 10,         # allow 10 burst connections
+    "pool_size": int(os.getenv("DB_POOL_SIZE", "10")),         # warm connections
+    "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "20")),   # burst connections (30 in total)
     "pool_recycle": 300,        # recycle connections every 5 min (before Railway kills them)
     "pool_timeout": 10,         # fail fast if no connection available (not hang for 30s)
     "pool_reset_on_return": "commit",
