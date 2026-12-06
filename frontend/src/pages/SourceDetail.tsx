@@ -368,6 +368,7 @@ function SourceDetailInner() {
   }
 
   const [adminReviewing, setAdminReviewing] = useState(false)
+  const [bulkApproving, setBulkApproving] = useState(false)
   const [flagRecord, setFlagRecord] = useState<{ id: string; label: string } | null>(null)
   const [showTimeline, setShowTimeline] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<any>(null)
@@ -403,6 +404,25 @@ function SourceDetailInner() {
       toast.error(err?.response?.data?.detail || 'Admin review failed')
     } finally {
       setAdminReviewing(false)
+    }
+  }
+
+  const pendingAdminCount = records.filter((r: any) => r.review_status === 'pending_admin_review').length
+
+  const handleApproveAll = async () => {
+    if (!sourceId) return
+    if (pendingAdminCount === 0) { toast('info', 'Nothing is waiting for approval'); return }
+    if (!await ask(`Approve all ${pendingAdminCount} record${pendingAdminCount === 1 ? '' : 's'} waiting for your sign-off in "${source?.name}"?`, { confirmLabel: 'Approve all', tone: 'warning' })) return
+    setBulkApproving(true)
+    try {
+      const res = await sourcesApi.adminApproveAll(sourceId)
+      if (res.approved > 0) toast.success(`${res.approved} record${res.approved === 1 ? '' : 's'} approved`)
+      else toast('info', res.message || 'Nothing to approve')
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'Bulk approval failed')
+    } finally {
+      setBulkApproving(false)
     }
   }
 
@@ -1122,6 +1142,8 @@ function SourceDetailInner() {
                   toast.error(err?.response?.data?.detail || 'Clear failed')
                 }
               } },
+            { key: 'approveall', label: 'Approve all pending', icon: <CheckCircle className="w-3.5 h-3.5" />,
+              hidden: !(isAdmin && pendingAdminCount > 0), loading: bulkApproving, onClick: handleApproveAll },
             { key: 'unlock', label: 'Unlock Records', icon: <RotateCcw className="w-3.5 h-3.5" />, tone: 'warn',
               hidden: !(source.status === 'approved' && isAdmin),
               onClick: async () => {
@@ -1373,6 +1395,12 @@ function SourceDetailInner() {
                       : 'Click any record below to open the review panel. Use ✓ Approve or ✗ Send Back on each record.'}
                   </p>
                 </div>
+                {isAdmin && pendingAdminCount > 0 && (
+                  <Button size="sm" onClick={handleApproveAll} disabled={bulkApproving || adminReviewing}
+                    style={{ background: '#16a34a', border: 'none', color: '#fff', flexShrink: 0 }}>
+                    <CheckCircle className="w-3.5 h-3.5" /> {bulkApproving ? 'Approving…' : `Approve all (${pendingAdminCount})`}
+                  </Button>
+                )}
               </div>
               {allRecordsApproved && (
                 <Button size="sm" onClick={handleApproveSource}

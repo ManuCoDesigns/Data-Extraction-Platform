@@ -1968,6 +1968,56 @@ def admin_review_record(
     return _serialize_record(record)
 
 
+@router.post("/{source_id}/records/admin-approve-all")
+def admin_approve_all_records(
+    source_id: str, payload: dict,
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+):
+    """Admin final sign-off on every record in this source awaiting it."""
+    payload = payload or {}
+    source = _get_source_or_404(source_id, db, current_user)
+    user_roles = {r.role.value for r in current_user.roles}
+    if "org_admin" not in user_roles and "project_admin" not in user_roles and "qa_lead" not in user_roles:
+        raise HTTPException(status_code=403, detail="Only admins can do the final review")
+
+    _assert_peers_done(source, current_user)
+
+    note = payload.get("note", "") or ""
+    record_ids = payload.get("record_ids")
+
+    q = (
+        db.query(ExtractedRecord)
+        .join(ExtractionJob, ExtractedRecord.job_id == ExtractionJob.id)
+        .filter(
+            ExtractionJob.source_id == source_id,
+            ExtractedRecord.review_status == ReviewStatus.PENDING_ADMIN_REVIEW,
+        )
+    )
+    if record_ids:
+        q = q.filter(ExtractedRecord.id.in_(record_ids))
+    records = q.all()
+
+    if not records:
+        return {"approved": 0, "message": "No records are waiting for admin approval"}
+
+    now = datetime.now(timezone.utc)
+    for record in records:
+        record.review_status = ReviewStatus.APPROVED
+        record.admin_reviewed_by = current_user.id
+        record.admin_reviewed_at = now
+        record.admin_review_note = note
+        db.add(AuditLog(
+            user_id=current_user.id, project_id=source.project_id, record_id=record.id,
+            action=AuditAction.RECORD_ADMIN_REVIEWED,
+            after_value={"action": "approved", "note": note, "bulk": True},
+        ))
+
+    db.flush()
+    _recompute_counts(source, db)
+    db.commit()
+    return {"approved": len(records)}
+
+
 @router.get("/{source_id}/records/{record_id}/timeline")
 def record_timeline(
     source_id: str, record_id: str,
