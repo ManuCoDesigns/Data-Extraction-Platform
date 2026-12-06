@@ -171,7 +171,7 @@ class XtriumClient:
             headers=self._headers(), json={"raw_payload": raw_payload, "notes": notes},
         )
         if r.status_code != 200:
-            raise XtriumClientError(f"Submit failed for item {item_id}: {r.status_code} — {r.text[:300]}")
+            raise XtriumClientError(f"Submit failed for item {item_id}: {r.status_code} — {r.text[:2000]}")
         return r.json()
 
     async def report_failure(self, item_id: int | str, failure_reason: str, notes: str = "") -> dict:

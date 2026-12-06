@@ -1338,7 +1338,7 @@ export function XtriumDashboardPage() {
       const r = await xtriumApi.submitReady(ready.map(x => x.id))
       if (r?.submitted > 0) toast.success(`Submitted ${r.submitted} to Xtrium`)
       const skipped = (r?.results ?? []).filter((x: any) => x.state === 'skipped' || x.state === 'error')
-      if (skipped.length > 0) toast.error(`${skipped.length} not sent — ${skipped[0].name}: ${skipped[0].reason}`)
+      if (skipped.length > 0) toast.error(`${skipped.length} not sent — ` + skipped.slice(0, 3).map((x: any) => `${x.name}: ${x.reason}`).join(' | ') + (skipped.length > 3 ? ` (+${skipped.length - 3} more)` : ''))
       if (r?.stopped) toast.error(r.stopped)
       await load({ silent: true })
     } catch (err: any) {

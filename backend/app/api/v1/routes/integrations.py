@@ -1747,6 +1747,23 @@ async def check_rework_bulk(
     }
 
 
+def _xtrium_reason(msg: str) -> str:
+    """Readable one-line reason from an XtriumClientError message."""
+    import re as _re
+    head, _, body = msg.partition(" — ")
+    m = _re.search(r'"message"\s*:\s*"([^"]+)"', body)
+    return f"{head} — {m.group(1)}"[:300] if m else msg[:300]
+
+
+def _xtrium_refused(msg: str):
+    """'403' or '429' only if that is the HTTP status, not text inside the body."""
+    head = msg.split(" — ", 1)[0].rstrip()
+    for code in ("429", "403"):
+        if head.endswith(f": {code}"):
+            return code
+    return None
+
+
 class SubmitReadyRequest(BaseModel):
     source_ids: list[str]
 
@@ -1794,13 +1811,19 @@ async def submit_ready_bulk(
             results.append({**row, "state": "skipped", "reason": _incomplete_message(check)}); continue
         if sent_any:
             await _asyncio.sleep(3)
+        sent_any = True  # pace every attempt after the first, including after failures
         try:
             result = await xtrium_client.submit_item(item_id=s.external_ref_id, raw_payload=body, notes="")
         except XtriumClientError as e:
             msg = str(e)
-            results.append({**row, "state": "error", "reason": msg[:200]})
-            if " 403" in msg or " 429" in msg:
-                stopped = "Xtrium refused a request (rate limit). Stopped — try again in a few minutes."
+            results.append({**row, "state": "error", "reason": _xtrium_reason(msg), "detail": msg[:2000]})
+            code = _xtrium_refused(msg)
+            if code:
+                stopped = (
+                    "Xtrium refused a request (HTTP 429, rate limit). Stopped — try again in a few minutes."
+                    if code == "429" else
+                    "Xtrium refused a request (HTTP 403, access refused). Stopped — check the Xtrium credentials or permissions, then try again."
+                )
                 break
             continue
         sent_any = True
