@@ -29,9 +29,9 @@ function Ring({ pct, size = 120, stroke = 14, color = BLUE, track = LINE, label,
 }
 
 /** A slide: title and one-line lede flow above the content, so they can never overlap it. */
-function Frame({ n, title, lede, children, project }: { n: number; title: string; lede?: string; children: ReactNode; project: string }) {
+function Frame({ n, title, lede, children, project, pk }: { n: number; title: string; lede?: string; children: ReactNode; project: string; pk?: string }) {
   return (
-    <div className="deck-slide" style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: '#fff', color: INK, fontFamily: SANS, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: '40px 64px 54px 64px' }}>
+    <div className="deck-slide" data-pagekey={pk} data-page={n} style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: '#fff', color: INK, fontFamily: SANS, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: '40px 64px 54px 64px' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 10, background: `linear-gradient(${BLUE}, ${DEEP})` }} />
       <h2 style={{ margin: 0, fontFamily: SERIF, fontSize: 36, lineHeight: 1.14, fontWeight: 700, letterSpacing: -.5, color: INK, maxWidth: 1060 }}>{title}</h2>
       {lede && <p style={{ margin: '10px 0 0', fontSize: 18, color: MUTE, maxWidth: 1020, lineHeight: 1.45 }}>{lede}</p>}
@@ -40,6 +40,21 @@ function Frame({ n, title, lede, children, project }: { n: number; title: string
     </div>
   )
 }
+
+/** A page number that is filled in after the slides are laid out, so a slide can point at a page that comes later. */
+const Ref = ({ k }: { k: string }) => <span data-pageref={k}>…</span>
+function RefFiller() {
+  useEffect(() => {
+    const pages: Record<string, string> = {}
+    document.querySelectorAll('[data-pagekey]').forEach(el => { const k = el.getAttribute('data-pagekey'); if (k) pages[k] = el.getAttribute('data-page') || '' })
+    document.querySelectorAll('[data-pageref]').forEach(el => { const v = pages[el.getAttribute('data-pageref') || '']; el.textContent = v || '' ; if (!v) el.parentElement?.setAttribute('data-noref', '1') })
+  })
+  return null
+}
+
+/** Where the records for a blocked source were shared, so the client can pick them up. Add an entry when a package is shared. */
+const HANDOFF_FOLDER = 'https://drive.google.com/drive/folders/1cHcyasnA-_lSuZfX1xbypllHSjnG2Ju1?usp=sharing'
+const HANDOFF: Record<string, string> = { '1193': HANDOFF_FOLDER, '1195': HANDOFF_FOLDER }
 
 const Panel = ({ children, style }: { children: ReactNode; style?: CSSProperties }) => <div style={{ background: PALE, borderRadius: 16, padding: 24, ...style }}>{children}</div>
 const Big = ({ v, l, c = BLUE, size = 56 }: { v: string; l: string; c?: string; size?: number }) => <div><div style={{ fontFamily: SERIF, fontSize: size, fontWeight: 700, color: c, lineHeight: 1, letterSpacing: -1 }}>{v}</div><div style={{ fontSize: 16, color: MUTE, marginTop: 7, lineHeight: 1.35 }}>{l}</div></div>
@@ -146,7 +161,9 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
   const returned = batches.reduce((s: number, b: any) => s + (b.times?.corrections?.records_returned ?? 0), 0)
   const recsAll = batches.reduce((s: number, b: any) => s + (b.totals.records ?? 0), 0)
   const stages: any[] = e.stages.filter((s: any) => s.count > 0)
-  const blockedItems: any[] = e.blocked.flatMap((g: any) => g.items.map((i: any) => ({ ...i, why: niceReason(g.title), need: g.need })))
+  const srcById: Record<string, any> = Object.fromEntries(allSources.map((x: any) => [x.source_id, x]))
+  const blockedItems: any[] = e.blocked.flatMap((g: any) => g.items.map((i: any) => ({ ...i, kind: g.kind, why: niceReason(g.title), need: g.need, pk: `blk-${i.item_no || i.source_id}`, src: srcById[i.source_id] })))
+  const blockedByName: Record<string, any> = Object.fromEntries(blockedItems.map((i: any) => [i.source_id, i]))
 
   // the delivery curve
   const pullT: number[] = []
@@ -238,7 +255,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
             </div>
           </div>
           {bl.length > 0 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 14, padding: '14px 22px', fontSize: 16, lineHeight: 1.5 }}>
-            <b style={{ color: AMBER }}>Needs a decision.</b> {bl.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}: {bl[0].why}. <b>We need:</b> {bl[0].need}.
+            <b style={{ color: AMBER }}>Needs a decision.</b> {bl.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}: {bl[0].why}. <b>We need:</b> {bl[0].need}. <span style={{ color: MUTE }}>Why it was not submitted and what we did: page{bl.length > 1 ? 's' : ''} {bl.map((i: any, k: number) => <Fragment key={k}>{k ? ', ' : ''}<Ref k={`blk-${i.item_no || i.source_id}`} /></Fragment>)}.</span>
           </div>}
         </Frame>
       )
@@ -257,7 +274,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
             <tr key={s.source_id} style={{ background: i % 2 ? '#f8faff' : '#fff' }}>
               <td style={{ padding: '11px 8px', fontWeight: 600, maxWidth: 290, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</td>
               <td style={{ padding: '11px 8px' }}>{s.category}</td>
-              <td style={{ padding: '11px 8px', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: stageColor[s.stage], marginRight: 7 }} />{b.stages.find((x: any) => x.key === s.stage)?.label}{s.submissions > 1 ? ` (sent ${s.submissions}×)` : ''}</td>
+              <td style={{ padding: '11px 8px', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: stageColor[s.stage], marginRight: 7 }} />{b.stages.find((x: any) => x.key === s.stage)?.label}{s.submissions > 1 ? ` (sent ${s.submissions}×)` : ''}{blockedByName[s.source_id] && <span style={{ color: MUTE, fontSize: 12 }}> · see page <Ref k={blockedByName[s.source_id].pk} /></span>}</td>
               <td style={{ padding: '11px 8px' }}>{per[s.source_id]?.extraction_days != null ? `${per[s.source_id].extraction_days} d` : '–'}</td>
               <td style={{ padding: '11px 8px' }}>{s.approved} of {s.records}</td>
               <td style={{ padding: '11px 8px' }}>{s.peers_done} of {s.peers_total}{s.peers_flagged > 0 && s.peers_done < s.peers_total ? `, ${s.peers_flagged} raised findings` : ''}</td>
@@ -270,6 +287,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
 
   return (
     <div className="deck-wrap">
+      <RefFiller />
       {/* cover */}
       <div className="deck-slide" style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: `linear-gradient(135deg, ${BLUE} 0%, ${DEEP} 100%)`, color: '#fff', fontFamily: SANS }}>
         <div style={{ position: 'absolute', right: 90, top: 110 }}><Ring pct={pct} size={430} stroke={34} color="#fff" track="rgba(255,255,255,.2)" label={`${pct}%`} sub="of sources delivered" textColor="#fff" /></div>
@@ -300,7 +318,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
               { label: T.resubmitted ? 'Sent to Xtrium' : 'Sent to Xtrium', v: T.submitted, of: T.sources, right: String(T.submitted), color: DEEP, note: T.resubmitted ? `${T.resubmitted} twice` : undefined },
             ]} />
             {T.blocked > 0 && <div style={{ marginTop: 22, background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 14, padding: '16px 22px', fontSize: 18, lineHeight: 1.5 }}>
-              <b style={{ color: AMBER }}>{plural(T.blocked, 'source needs', 'sources need')} a decision:</b> {blockedItems.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}. {blockedItems[0]?.why}.
+              <b style={{ color: AMBER }}>{plural(T.blocked, 'source needs', 'sources need')} a decision:</b> {blockedItems.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}. {blockedItems[0]?.why}. <span style={{ color: MUTE }}>Each is explained on its own page, starting on page <Ref k={blockedItems[0]?.pk} />.</span>
             </div>}
           </div>
         </div>
@@ -445,12 +463,45 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
               <div key={k} style={{ display: 'grid', gridTemplateColumns: '330px 1fr 330px', gap: 24, alignItems: 'start', background: k % 2 ? '#f8faff' : PALE, borderRadius: 14, padding: '14px 22px', borderLeft: `5px solid ${/Xtrium cannot|Approved, but/.test(i.why) ? RED : AMBER}` }}>
                 <div><div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{i.item_no ? `#${i.item_no} ` : ''}{clip(i.name, 60)}</div>{i.batch && <div style={{ fontSize: 13, color: MUTE, marginTop: 3 }}>{i.batch}</div>}</div>
                 <div><div style={{ fontSize: 16, fontWeight: 700, color: INK }}>{i.why}</div>{i.detail && <div style={{ fontSize: 14, color: MUTE, lineHeight: 1.4, marginTop: 3 }}>{clip(String(i.detail).replace(/^#\d+[^:]*:\s*/, ''), 190)}</div>}</div>
-                <div style={{ fontSize: 15, color: BLUE, fontWeight: 600, lineHeight: 1.4 }}>{i.need}</div>
+                <div style={{ fontSize: 15, color: BLUE, fontWeight: 600, lineHeight: 1.4 }}>{i.need}<div style={{ fontSize: 13, color: MUTE, fontWeight: 600, marginTop: 4 }}>Full explanation on page <Ref k={i.pk} /></div></div>
               </div>))}
             {blockedItems.length > 6 && <div style={{ fontSize: 14, color: MUTE }}>and {blockedItems.length - 6} more, listed in the appendix tables.</div>}
           </div>
         </Frame>
       )}
+
+      {/* one page per source that was not submitted: what happened, what was done, what is needed */}
+      {blockedItems.map((i: any) => {
+        const sr = i.src, handoff = HANDOFF[String(i.item_no)]
+        const recs = sr ? `${nf(sr.approved)} of ${nf(sr.records)} records approved` : null
+        const did: string[] = i.kind === 'xtrium'
+          ? [recs ? `Extracted, peer-reviewed and approved the data: ${recs}.` : 'Extracted, peer-reviewed and approved the data.', 'Submitted it to Xtrium. Xtrium rejected it with a 422 error because its spec has no record format for this kind of data.', 'Logged the problem as an escalation and asked Xtrium for the record format, or another way to deliver.', handoff ? 'Packaged the approved records and shared them, so Xtrium can take them directly (link below).' : 'Kept the approved records ready to send as soon as Xtrium answers.']
+          : i.kind === 'nodata' || i.kind === 'link'
+            ? ['Opened the source and checked it against the instructions.', 'Found nothing that can be extracted, so no records were produced and none were submitted.', 'Escalated to Xtrium with the reason, and asked whether to skip it or use a different source.']
+            : ['Held the source back rather than submit something Xtrium might reject.', 'Raised the point with Xtrium and are waiting for an answer.']
+        const status = i.kind === 'xtrium' ? 'Approved on our side. Not delivered, because Xtrium cannot accept it yet.' : 'Not delivered. Counted as waiting on Xtrium, not as a gap in our work.'
+        return (
+          <Frame key={i.pk} pk={i.pk} n={next()} project={project} title={`${i.item_no ? `#${i.item_no} ` : ''}${clip(i.name, 62)}: why it was not submitted`} lede={`${i.batch ? `${i.batch}. ` : ''}${status}`}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22, height: '100%', alignContent: 'start' }}>
+              <Panel style={{ borderLeft: `5px solid ${i.kind === 'xtrium' ? RED : AMBER}` }}>
+                <H3>What the issue was</H3>
+                <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>{i.why}</div>
+                {i.detail && <p style={{ margin: '10px 0 0', fontSize: 16, color: MUTE, lineHeight: 1.5 }}>{String(i.detail).replace(/^#\d+[^:]*:\s*/, '')}</p>}
+                {recs && <p style={{ margin: '14px 0 0', fontSize: 16, color: INK }}><b>{recs}.</b></p>}
+              </Panel>
+              <Panel>
+                <H3>What we did</H3>
+                <ol style={{ margin: 0, paddingLeft: 22, fontSize: 16, lineHeight: 1.55, color: INK }}>{did.map((x, k) => <li key={k} style={{ marginBottom: 6 }}>{x}</li>)}</ol>
+              </Panel>
+              <Panel style={{ gridColumn: '1 / span 2' }}>
+                <H3>What happens next</H3>
+                <div style={{ fontSize: 18, fontWeight: 600, color: BLUE, lineHeight: 1.4 }}>{i.need}.</div>
+                {handoff && <p style={{ margin: '12px 0 0', fontSize: 15, color: MUTE, lineHeight: 1.5 }}>Records for this source: <a href={handoff} style={{ color: BLUE, wordBreak: 'break-all' }}>{handoff}</a></p>}
+              </Panel>
+            </div>
+          </Frame>
+        )
+      })}
 
       {/* what comes next */}
       <Frame n={next()} project={project} title="What comes next">
