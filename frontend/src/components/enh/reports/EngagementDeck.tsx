@@ -166,6 +166,8 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
   const srcById: Record<string, any> = Object.fromEntries(allSources.map((x: any) => [x.source_id, x]))
   const blockedItems: any[] = e.blocked.flatMap((g: any) => g.items.map((i: any) => ({ ...i, kind: g.kind, why: niceReason(g.title), need: g.need, pk: `blk-${i.item_no || i.source_id}`, src: srcById[i.source_id] })))
   const blockedByName: Record<string, any> = Object.fromEntries(blockedItems.map((i: any) => [i.source_id, i]))
+  const handoffItems: any[] = allSources.filter((x: any) => HANDOFF[String(x.item_no)] && x.stage === 'delivered' && !blockedByName[x.source_id]).map((x: any) => ({ ...x, pk: `hand-${x.item_no}` }))
+  const handoffByName: Record<string, any> = Object.fromEntries(handoffItems.map((x: any) => [x.source_id, x]))
 
   // the delivery curve
   const pullT: number[] = []
@@ -276,7 +278,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
             <tr key={s.source_id} style={{ background: i % 2 ? '#f8faff' : '#fff' }}>
               <td style={{ padding: '11px 8px', fontWeight: 600, maxWidth: 290, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</td>
               <td style={{ padding: '11px 8px' }}>{s.category}</td>
-              <td style={{ padding: '11px 8px', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: stageColor[s.stage], marginRight: 7 }} />{b.stages.find((x: any) => x.key === s.stage)?.label}{s.submissions > 1 ? ` (sent ${s.submissions}×)` : ''}{blockedByName[s.source_id] && <span style={{ color: MUTE, fontSize: 12 }}> · see page <Ref k={blockedByName[s.source_id].pk} /></span>}</td>
+              <td style={{ padding: '11px 8px', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: stageColor[s.stage], marginRight: 7 }} />{b.stages.find((x: any) => x.key === s.stage)?.label}{s.submissions > 1 ? ` (sent ${s.submissions}×)` : ''}{(blockedByName[s.source_id] || handoffByName[s.source_id]) && <span style={{ color: MUTE, fontSize: 12 }}> · see page <Ref k={(blockedByName[s.source_id] || handoffByName[s.source_id]).pk} /></span>}</td>
               <td style={{ padding: '11px 8px' }}>{per[s.source_id]?.extraction_days != null ? `${per[s.source_id].extraction_days} d` : '–'}</td>
               <td style={{ padding: '11px 8px' }}>{s.approved} of {s.records}</td>
               <td style={{ padding: '11px 8px' }}>{s.peers_done} of {s.peers_total}{s.peers_flagged > 0 && s.peers_done < s.peers_total ? `, ${s.peers_flagged} raised findings` : ''}</td>
@@ -499,6 +501,37 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
                 <H3>What happens next</H3>
                 <div style={{ fontSize: 18, fontWeight: 600, color: BLUE, lineHeight: 1.4 }}>{i.need}.</div>
                 {handoff && <p style={{ margin: '12px 0 0', fontSize: 15, color: MUTE, lineHeight: 1.5 }}>Records for this source: <a href={handoff} style={{ color: BLUE, wordBreak: 'break-all' }}>{handoff}</a></p>}
+              </Panel>
+            </div>
+          </Frame>
+        )
+      })}
+
+      {/* sources delivered to Xtrium by a shared Drive file instead of the submit call */}
+      {handoffItems.map((x: any) => {
+        const link = HANDOFF[String(x.item_no)]
+        const recs = `${nf(x.approved)} of ${nf(x.records)} records approved`
+        return (
+          <Frame key={x.pk} pk={x.pk} n={next()} project={project} title={`#${x.item_no} ${clip(x.name, 62)}: delivered by Google Drive`} lede="Approved on our side and handed to Xtrium as a shared file, because the submit call could not take it.">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 22, height: '100%', alignContent: 'start' }}>
+              <Panel style={{ borderLeft: `5px solid ${BLUE}` }}>
+                <H3>What the issue was</H3>
+                <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.35 }}>Xtrium rejected the submission with a 422 error: its spec has no record format for this kind of data (Observation).</div>
+                <p style={{ margin: '14px 0 0', fontSize: 16, color: INK }}><b>{recs}.</b></p>
+              </Panel>
+              <Panel>
+                <H3>What we did</H3>
+                <ol style={{ margin: 0, paddingLeft: 24, fontSize: 16, lineHeight: 1.55, color: INK, listStyle: 'decimal' }}>
+                  <li style={{ marginBottom: 6 }}>Extracted, peer-reviewed and approved the data: {recs}.</li>
+                  <li style={{ marginBottom: 6 }}>Tried to submit it. Xtrium refused it with the 422 error.</li>
+                  <li style={{ marginBottom: 6 }}>Logged the problem as an escalation and asked Xtrium for the record format.</li>
+                  <li style={{ marginBottom: 6 }}>Packaged the approved records and shared them with Xtrium through Google Drive. The hand-off is recorded on the platform, so the source counts as delivered.</li>
+                </ol>
+              </Panel>
+              <Panel style={{ gridColumn: '1 / span 2' }}>
+                <H3>What happens next</H3>
+                <div style={{ fontSize: 18, fontWeight: 600, color: BLUE, lineHeight: 1.4 }}>Xtrium confirms it has the file, or gives us the Observation record format so we can submit it directly.</div>
+                <p style={{ margin: '12px 0 0', fontSize: 15, color: MUTE, lineHeight: 1.5 }}>Records for this source: <a href={link} style={{ color: BLUE, wordBreak: 'break-all' }}>{link}</a></p>
               </Panel>
             </div>
           </Frame>
