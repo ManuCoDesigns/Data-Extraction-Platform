@@ -224,7 +224,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
         stat(tt.validation.peer.submitted, 'peer reviews submitted', DEEP),
       ].filter(Boolean) as St[]
       out.push(
-        <Frame key={`${b.key}-b`} n={next()} project={project} title={`${nm}: ${dl != null ? `${dl} days from pull to delivery` : 'how the work moved'}`} lede={`${story}. Dates are the median across the batch.${together ? ` ${plural(together, 'source was', 'sources were')} approved together in one sitting, so review times are left out.` : ''}`}>
+        <Frame key={`${b.key}-b`} n={next()} project={project} title={`${nm}: ${dl != null ? `${dl} days from pull to delivery` : 'how the work moved'}`} lede={`${story}.${together ? ` ${plural(together, 'source was', 'sources were')} approved together in one sitting, so review times are left out.` : ''}`}>
           <div style={{ position: 'relative', paddingTop: 6 }}>
             <div style={{ position: 'absolute', left: 0, right: 0, top: 17, height: 4, background: LINE, borderRadius: 2 }} />
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${tt.milestones.length},1fr)`, gap: 12 }}>

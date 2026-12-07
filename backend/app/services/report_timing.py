@@ -192,10 +192,10 @@ def build(db: Session, sources: list, not_delivered=None) -> dict:
         if at:
             ms.append({"key": key, "label": label, "at": _iso(at), "at_end": None, "detail": detail})
 
-    add("pulled", "Pulled", med(pulls), f"{len(sources)} sources arrive from Xtrium (median date).")
-    add("started", "Extraction starts", med(starts), f"{len({s.assigned_extractor_id for s in sources if s.assigned_extractor_id})} extractors begin on their own sources (median date).")
-    add("first_sub", "First submission", med(subs), "Half the sources have gone to review by this date (median).")
-    add("admin", "Admin review", med(adm_times), (f"Median approval date. {returned_records or len(ret_times)} {'record' if (returned_records or len(ret_times)) == 1 else 'records'} returned for correction." if ret_times else "Median approval date."), max(ret_times) if ret_times else None)
+    add("pulled", "Pulled", med(pulls), f"{len(sources)} sources arrive from Xtrium.")
+    add("started", "Extraction starts", med(starts), f"{len({s.assigned_extractor_id for s in sources if s.assigned_extractor_id})} extractors begin on their own sources.")
+    add("first_sub", "First submission", med(subs), "Sources go to review.")
+    add("admin", "Admin review", med(adm_times), (f"First approvals. {returned_records or len(ret_times)} {'record' if (returned_records or len(ret_times)) == 1 else 'records'} returned for correction." if ret_times else "First approvals."), max(ret_times) if ret_times else None)
     add("peer", "Peer review", med(peer_times), f"{len(peer_times)} peer {'review' if len(peer_times) == 1 else 'reviews'} submitted.", max(peer_times) if peer_times else None)
     done = len(apps) == len(sources) and not nd
     add("approved", "Approved" if done else "Approved so far", med(apps), f"All {len(sources)} sources approved on the platform." if done else f"{len(apps)} of {len(sources)} sources approved" + (f"; {len(nd)} escalated to Xtrium for a decision." if nd else "."))
