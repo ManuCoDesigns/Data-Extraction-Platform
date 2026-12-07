@@ -330,7 +330,7 @@ export const sourcesApi = {
     api.get('/sources/escalations', { params: { mine_only: mineOnly, project_id: projectId } }).then(r => r.data),
   adminReview: (sourceId: string, recordId: string, payload: { action: string; note: string; field_comments?: Record<string, string> }) =>
     api.post(`/sources/${sourceId}/records/${recordId}/admin-review`, payload).then(r => r.data),
-  adminApproveAll: (sourceId: string, payload: { note?: string; record_ids?: string[] } = {}) =>
+  adminApproveAll: (sourceId: string, payload: { note?: string; record_ids?: string[]; include_pending?: boolean } = {}) =>
     api.post(`/sources/${sourceId}/records/admin-approve-all`, payload).then(r => r.data),
   getTimeline: (sourceId: string, recordId: string) =>
     api.get(`/sources/${sourceId}/records/${recordId}/timeline`).then(r => r.data),

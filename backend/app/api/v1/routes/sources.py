@@ -1984,15 +1984,22 @@ def admin_approve_all_records(
 
     note = payload.get("note", "") or ""
     record_ids = payload.get("record_ids")
+    # include_pending: the admin reviews every record that no reviewer has reached yet. Only schema-valid ones are taken,
+    # and each is logged as an admin sign-off made in bulk, so the history shows who approved it and when.
+    include_pending = bool(payload.get("include_pending"))
 
     q = (
         db.query(ExtractedRecord)
         .join(ExtractionJob, ExtractedRecord.job_id == ExtractionJob.id)
-        .filter(
-            ExtractionJob.source_id == source_id,
-            ExtractedRecord.review_status == ReviewStatus.PENDING_ADMIN_REVIEW,
-        )
+        .filter(ExtractionJob.source_id == source_id)
     )
+    if include_pending:
+        q = q.filter(
+            (ExtractedRecord.review_status == ReviewStatus.PENDING_ADMIN_REVIEW)
+            | ((ExtractedRecord.review_status == ReviewStatus.PENDING) & (ExtractedRecord.is_schema_valid == True))
+        )
+    else:
+        q = q.filter(ExtractedRecord.review_status == ReviewStatus.PENDING_ADMIN_REVIEW)
     if record_ids:
         q = q.filter(ExtractedRecord.id.in_(record_ids))
     records = q.all()
@@ -2009,7 +2016,7 @@ def admin_approve_all_records(
         db.add(AuditLog(
             user_id=current_user.id, project_id=source.project_id, record_id=record.id,
             action=AuditAction.RECORD_ADMIN_REVIEWED,
-            after_value={"action": "approved", "note": note, "bulk": True},
+            after_value={"action": "approved", "note": note, "bulk": True, "include_pending": include_pending},
         ))
 
     db.flush()
