@@ -408,6 +408,17 @@ function SourceDetailInner() {
   }
 
   const [pendingAdminTotal, setPendingAdminTotal] = useState(0)
+  const [recordsTotal, setRecordsTotal] = useState(0)
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const loadMoreRecords = async () => {
+    if (!sourceId) return
+    setLoadingMore(true)
+    try {
+      const r: any = await sourcesApi.records(sourceId, { validity: validityFilter || undefined, page_size: 200, page: recordsPage + 1 })
+      setRecords(prev => [...prev, ...(r?.items ?? [])]); setRecordsPage(recordsPage + 1)
+    } catch { toast.error('Could not load more records') } finally { setLoadingMore(false) }
+  }
   const pendingAdminCount = Math.max(pendingAdminTotal, records.filter((r: any) => r.review_status === 'pending_admin_review').length)
 
   const handleApproveAll = async () => {
@@ -526,7 +537,7 @@ function SourceDetailInner() {
       })
       .finally(() => setLoading(false))
     sourcesApi.records(sourceId, { validity: validityFilter || undefined, page_size: 200 })
-      .then((r: any) => setRecords(r?.items ?? []))
+      .then((r: any) => { setRecords(r?.items ?? []); setRecordsTotal(r?.total ?? (r?.items ?? []).length); setRecordsPage(1) })
       .catch(() => toast.error('Could not load records — refresh to retry'))
     // The list above shows the first 200 records only; the real number waiting for sign-off comes from the server.
     sourcesApi.records(sourceId, { review_status: 'pending_admin_review', page_size: 1 })
@@ -986,7 +997,7 @@ function SourceDetailInner() {
 
   const meta = STATUS_META[source.status]
   const canApproveSource = (isReviewer || isAdmin) && source.status !== 'approved'
-  const allRecordsApproved = records.length > 0 && records.every(r => r.review_status === 'approved')
+  const allRecordsApproved = records.length > 0 && records.every(r => r.review_status === 'approved') && recordsTotal <= records.length
   const pendingCount = records.filter(r => r.review_status === 'pending').length
   const approvedCount = records.filter(r => r.review_status === 'approved').length
   const xtriumRefId = (source as any).external_ref_id as string | null | undefined
@@ -1262,7 +1273,7 @@ function SourceDetailInner() {
             color: tab === t ? 'var(--tx-1d4ed8)' : 'var(--tx-64748b)',
             boxShadow: tab === t ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
           }}>
-            {t === 'records' ? `Records (${records.length})` : t === 'files' ? 'Files' : t === 'sop' ? 'SOP' : t === 'observations' ? <>Observations{obsOwe && <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: '#dc2626', marginLeft: 6 }} />}</> : 'Details & Notes'}
+            {t === 'records' ? `Records (${recordsTotal > records.length ? `${records.length} of ${recordsTotal}` : records.length})` : t === 'files' ? 'Files' : t === 'sop' ? 'SOP' : t === 'observations' ? <>Observations{obsOwe && <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 8, background: '#dc2626', marginLeft: 6 }} />}</> : 'Details & Notes'}
           </button>
         ))}
       </div>
@@ -1378,7 +1389,7 @@ function SourceDetailInner() {
                 <CheckCircle className="w-4 h-4 text-white" />
               </div>
               <p className="text-sm text-gray-700 flex-1">
-                <strong className="text-gray-900">Source Approved</strong> — all records have been reviewed. Use <strong className="text-gray-900">Export Package</strong> to download.
+                <strong className="text-gray-900">Source Approved</strong> — {(source.total_records ?? 0) > (source.approved_records ?? 0) ? `${source.approved_records ?? 0} of ${source.total_records} records are approved; the rest are not signed off yet.` : 'all records have been reviewed.'} Use <strong className="text-gray-900">Export Package</strong> to download.
               </p>
               <Button size="sm" onClick={handleExport} style={{ background: '#059669', border: 'none', color: '#fff', flexShrink: 0 }}>
                 <Download className="w-3.5 h-3.5" /> Export Package
@@ -1730,6 +1741,12 @@ function SourceDetailInner() {
                   </tbody>
                 </table>
               </div>
+              {recordsTotal > records.length && (
+                <div className="flex items-center justify-between gap-3 px-4 py-3 border-t" style={{ borderColor: 'var(--bd-e2e8f0)' }}>
+                  <span className="text-xs" style={{ color: 'var(--tx-64748b)' }}>Showing {records.length} of {recordsTotal} records</span>
+                  <Button size="sm" variant="secondary" onClick={loadMoreRecords} loading={loadingMore}>Load the next {Math.min(200, recordsTotal - records.length)}</Button>
+                </div>
+              )}
             </Card>
           )}
             </div>
