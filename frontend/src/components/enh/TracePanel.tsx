@@ -43,7 +43,8 @@ export function TracePanel({ scope, value, projectId, onClose, onChanged }: { sc
     } catch { toast.error('Could not build the Excel file') }
   }
   const saveEsc = () => {
-    if (!esc || !projectId) return
+    // Editing an existing item needs no project: it works from "Whole engagement" too. Only a new item must belong to one project.
+    if (!esc || (!esc.id && !projectId)) return
     const body: Record<string, any> = { question: esc.question, kind: esc.kind, blocks_clock: esc.blocks, raised_at: esc.raised || undefined, first_reply_at: esc.reply || undefined, answered_at: esc.answered || undefined }
     if (esc.id) run(() => briefsApi.editEscalation(esc.id!, body), 'Saved').then(() => setEsc(null))
     else run(() => briefsApi.addEscalation({ ...body, project_id: projectId, source_id: esc.source_id || undefined }), 'Logged').then(() => setEsc(null))
