@@ -407,7 +407,8 @@ function SourceDetailInner() {
     }
   }
 
-  const pendingAdminCount = records.filter((r: any) => r.review_status === 'pending_admin_review').length
+  const [pendingAdminTotal, setPendingAdminTotal] = useState(0)
+  const pendingAdminCount = Math.max(pendingAdminTotal, records.filter((r: any) => r.review_status === 'pending_admin_review').length)
 
   const handleApproveAll = async () => {
     if (!sourceId) return
@@ -527,6 +528,10 @@ function SourceDetailInner() {
     sourcesApi.records(sourceId, { validity: validityFilter || undefined, page_size: 200 })
       .then((r: any) => setRecords(r?.items ?? []))
       .catch(() => toast.error('Could not load records — refresh to retry'))
+    // The list above shows the first 200 records only; the real number waiting for sign-off comes from the server.
+    sourcesApi.records(sourceId, { review_status: 'pending_admin_review', page_size: 1 })
+      .then((r: any) => setPendingAdminTotal(r?.total ?? 0))
+      .catch(() => {})
     projectsApi.listMembers(projectId)
       .then((m: any) => setMembers(m.map((x: any) => ({ id: x.user_id, full_name: x.full_name, email: x.email }))))
       .catch(() => {})
