@@ -142,7 +142,8 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
   const month = e.scope && e.scope.kind === 'month' ? String(e.scope.label).split(' ')[0] : ''
   const bname = (b: any) => (b.ordinal ? (month ? `${month} batch ${b.ordinal}` : String(b.label).replace(/\s*\(.*\)/, '')) : 'Other sources')
   const rangeA = e.period_from ? dt(e.period_from) : '', rangeB = dt(e.generated_at)
-  const pct = T.sources ? Math.round((100 * T.delivered) / T.sources) : 0
+  const validN = Math.max(0, T.sources - (T.blocked || 0))
+  const pct = validN ? Math.round((100 * T.delivered) / validN) : 0
   const stageColor: Record<string, string> = { delivered: DEEP, signoff: BLUE, peer_review: '#6ea8fb', needs_fixes: AMBER, extracting: '#b9cdf3', not_started: '#d4dbe8', blocked: RED, ready_to_send: '#4f86e8' }
   let n = 0
   const next = () => ++n
@@ -186,7 +187,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
     const cov = b.sources.filter((s: any) => s.peers_done > 0).length
     const out: ReactNode[] = []
     out.push(
-      <Frame key={`${b.key}-a`} n={next()} project={project} title={`${nm}: ${b.totals.delivered} of ${b.totals.sources} delivered`} lede={b.key === 'other' ? undefined : `Pulled from Xtrium on ${dt(b.date)}${b.totals.blocked ? `, and ${plural(b.totals.blocked, 'source needs', 'sources need')} a decision` : ''}.`}>
+      <Frame key={`${b.key}-a`} n={next()} project={project} title={`${nm}: ${b.totals.delivered} of ${b.totals.sources - (b.totals.blocked || 0)} ${b.totals.blocked ? 'valid sources ' : ''}delivered`} lede={b.key === 'other' ? undefined : `Pulled from Xtrium on ${dt(b.date)}${b.totals.blocked ? `, and ${plural(b.totals.blocked, 'source is', 'sources are')} pending client input` : ''}.`}>
         <div style={{ display: 'grid', gridTemplateColumns: '350px 1fr', gap: 44, alignItems: 'center', height: '100%' }}>
           <Panel style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Ring pct={b.totals.percent} size={290} stroke={30} label={`${b.totals.percent}%`} /></Panel>
           <div>
@@ -294,7 +295,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       <RefFiller />
       {/* cover */}
       <div className="deck-slide" style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: `linear-gradient(135deg, ${BLUE} 0%, ${DEEP} 100%)`, color: '#fff', fontFamily: SANS }}>
-        <div style={{ position: 'absolute', right: 90, top: 110 }}><Ring pct={pct} size={430} stroke={34} color="#fff" track="rgba(255,255,255,.2)" label={`${pct}%`} sub={`${T.delivered} of ${T.sources} sources delivered`} textColor="#fff" />{T.sources - T.delivered > 0 && <div style={{ width: 430, marginTop: 18, fontSize: 17, lineHeight: 1.5, opacity: .92, textAlign: 'center' }}>Delivered means submitted to Xtrium. The other {T.sources - T.delivered} are approved or waiting and explained on their own pages.</div>}</div>
+        <div style={{ position: 'absolute', right: 90, top: 110 }}><Ring pct={pct} size={430} stroke={34} color="#fff" track="rgba(255,255,255,.2)" label={`${pct}%`} sub={`${T.delivered} of ${validN} valid sources delivered`} textColor="#fff" />{(T.blocked || 0) > 0 && <div style={{ width: 430, marginTop: 18, fontSize: 17, lineHeight: 1.5, opacity: .92, textAlign: 'center' }}>{T.blocked} pending client input, explained on their own pages.</div>}</div>
         <div style={{ position: 'absolute', left: 80, top: 64 }}><span style={{ background: '#fff', color: '#1f2937', borderRadius: 12, padding: '9px 20px', fontWeight: 800, fontSize: 20 }}>Careerflow.ai</span></div>
         <div style={{ position: 'absolute', left: 80, top: 230, width: 640 }}>
           <div style={{ fontSize: 20, opacity: .85, marginBottom: 14 }}>Data extraction report</div>
@@ -305,7 +306,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       </div>
 
       {/* 1. the picture in one page */}
-      <Frame n={next()} project={project} title={`${T.delivered} of ${T.sources} sources delivered, ${hasQuality ? `${p1(T.final_accuracy)} accurate` : `${nf(T.records_approved)} records approved`}`} lede={`${plural(T.batches, 'batch', 'batches')} pulled from Xtrium${spanDays != null ? `, ${spanDays} days from the first pull to the last source sent back` : ''}. Each batch is reported on its own after this overview.`}>
+      <Frame n={next()} project={project} title={`${T.delivered} of ${validN} valid sources delivered, ${hasQuality ? `${p1(T.final_accuracy)} accurate` : `${nf(T.records_approved)} records approved`}`} lede={`${plural(T.batches, 'batch', 'batches')} pulled from Xtrium${spanDays != null ? `, ${spanDays} days from the first pull to the last source sent back` : ''}. Each batch is reported on its own after this overview.`}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.05fr', gap: 40, height: '100%' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: '1fr', gap: 18 }}>
             <Panel style={{ display: 'flex', alignItems: 'center' }}><Big size={58} v={nf(T.sources)} l="sources pulled from Xtrium" /></Panel>
@@ -322,7 +323,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
               { label: T.resubmitted ? 'Sent to Xtrium' : 'Sent to Xtrium', v: T.submitted, of: T.sources, right: String(T.submitted), color: DEEP, note: T.resubmitted ? `${T.resubmitted} twice` : undefined },
             ]} />
             {T.blocked > 0 && <div style={{ marginTop: 22, background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 14, padding: '16px 22px', fontSize: 18, lineHeight: 1.5 }}>
-              <b style={{ color: AMBER }}>{plural(T.blocked, 'source needs', 'sources need')} a decision:</b> {blockedItems.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}. {blockedItems[0]?.why}. <span style={{ color: MUTE }}>Each is explained on its own page, starting on page <Ref k={blockedItems[0]?.pk} />.</span>
+              <b style={{ color: AMBER }}>{plural(T.blocked, 'source is', 'sources are')} pending client input:</b> {blockedItems.slice(0, 2).map((i: any) => `${i.item_no ? `#${i.item_no} ` : ''}${i.name}`).join('; ')}. {blockedItems[0]?.why}. <span style={{ color: MUTE }}>Each is explained on its own page, starting on page <Ref k={blockedItems[0]?.pk} />.</span>
             </div>}
           </div>
         </div>
@@ -383,7 +384,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       )}
 
       {/* 4. quality */}
-      {hasQuality && (
+      {hasQuality && Math.abs((T.final_accuracy ?? 0) - (T.first_pass_accuracy ?? 0)) >= 0.05 && (
         <Frame n={next()} project={project} title={Math.abs((T.final_accuracy ?? 0) - (T.first_pass_accuracy ?? 0)) < 0.05 ? `${p1(T.final_accuracy)} accurate, checked against the real sources` : `Review lifts accuracy from ${p1(T.first_pass_accuracy)} to ${p1(T.final_accuracy)}`} lede={`Checked against the real sources across ${nf(T.fields)} fields. ${returned ? `${plural(returned, 'record', 'records')} of ${recsAll} (${Math.round((100 * returned) / Math.max(1, recsAll))}%) went back for correction.` : ''}`}>
           <div style={{ display: 'grid', gridTemplateColumns: '250px 250px 1fr', gap: 30, alignItems: 'start' }}>
             <Panel style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 20 }}><Ring pct={T.first_pass_accuracy} size={210} stroke={24} color={AMBER} /><div style={{ fontSize: 16, fontWeight: 700, marginTop: 12 }}>Right first time</div><div style={{ fontSize: 13, color: MUTE }}>before review</div></Panel>
@@ -469,7 +470,8 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
                 <div><div style={{ fontSize: 16, fontWeight: 700, color: INK }}>{i.why}</div>{i.detail && <div style={{ fontSize: 14, color: MUTE, lineHeight: 1.4, marginTop: 3 }}>{clip(String(i.detail).replace(/^#\d+[^:]*:\s*/, ''), 190)}</div>}</div>
                 <div style={{ fontSize: 15, color: BLUE, fontWeight: 600, lineHeight: 1.4 }}>{i.need}<div style={{ fontSize: 13, color: MUTE, fontWeight: 600, marginTop: 4 }}>Full explanation on page <Ref k={i.pk} /></div></div>
               </div>))}
-            {blockedItems.length > 6 && <div style={{ fontSize: 14, color: MUTE }}>and {blockedItems.length - 6} more, listed in the appendix tables.</div>}
+            {handoffItems.length > 0 && <div style={{ fontSize: 15, color: MUTE, lineHeight: 1.5 }}>Also delivered by Google Drive because Xtrium's submit call could not take them: {handoffItems.map((x: any, k: number) => <span key={k}>{k ? ', ' : ''}#{x.item_no} (page <Ref k={x.pk} />)</span>)}.</div>}
+            {blockedItems.length > 6 && <div style={{ fontSize: 14, color: MUTE }}>and {blockedItems.length - 6} more.</div>}
           </div>
         </Frame>
       )}
@@ -551,7 +553,6 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       </Frame>
 
       {/* appendix */}
-      {batches.map((b: any) => appendix(b))}
 
       {/* close */}
       <div className="deck-slide" style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: `linear-gradient(135deg, ${BLUE} 0%, ${DEEP} 100%)`, color: '#fff', fontFamily: SANS }}>

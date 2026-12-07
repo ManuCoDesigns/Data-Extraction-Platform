@@ -226,8 +226,9 @@ def assemble(db: Session, user: User, srcs: list, key: str, sc: dict | None) -> 
             else:
                 quality = None
 
-    pct = round(100 * delivered / total) if total else 0
-    lines = [f"{delivered} of {total} sources are delivered ({pct}%), with {recs_ok} approved records."]
+    valid = total - stages["blocked"]   # sources pending client input are not counted against us
+    pct = round(100 * delivered / valid) if valid > 0 else 0
+    lines = [f"{delivered} of {valid} valid sources are delivered ({pct}%), with {recs_ok} approved records."]
     ready = stages["ready_to_send"]
     inflight = total - delivered - stages["blocked"] - ready
     if ready:
