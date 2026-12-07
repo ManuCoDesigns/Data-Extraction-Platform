@@ -48,7 +48,7 @@ def decode_token(token: str) -> dict:
         )
 
 
-async def get_current_user(
+def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
@@ -71,7 +71,7 @@ async def get_current_user(
 
 def require_roles(*roles: str):
     """Dependency factory — require the current user to have at least one of the given roles."""
-    async def _checker(current_user=Depends(get_current_user)):
+    def _checker(current_user=Depends(get_current_user)):
         user_roles = {r.role for r in current_user.roles}
         if not user_roles.intersection(set(roles)):
             raise HTTPException(
