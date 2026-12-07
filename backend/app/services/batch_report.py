@@ -388,8 +388,8 @@ def engagement(db: Session, user: User, srcs: list, sc: dict | None, keys: list 
     firsts = [r["timing"]["pulled_at"] for r in pulled if r["timing"]["pulled_at"]]
     nxt = []
     open_sources = tot_sources - tot_deliv
-    if latest and latest["totals"]["sources"] - latest["totals"]["delivered"] - latest["totals"].get("escalated", 0) > 0:
-        _n = latest['totals']['sources'] - latest['totals']['delivered'] - latest['totals'].get('escalated', 0)
+    if latest and latest["totals"]["sources"] - latest["totals"]["delivered"] - max(latest["totals"].get("escalated", 0), latest["totals"].get("blocked", 0)) > 0:
+        _n = latest['totals']['sources'] - latest['totals']['delivered'] - max(latest['totals'].get('escalated', 0), latest['totals'].get('blocked', 0))
         _lv = next((v for v in reversed(views) if v["key"] == latest["key"]), None)
         _lab = f"{str((scope or {}).get('label', '')).split()[0]} batch {_lv['ordinal']}" if (scope or {}).get("kind") == "month" and _lv and _lv["ordinal"] else latest["label"]
         nxt.append({"title": "Complete the current batch", "text": f"Finish the {_n} remaining {'source' if _n == 1 else 'sources'} in {_lab}."})
@@ -399,7 +399,7 @@ def engagement(db: Session, user: User, srcs: list, sc: dict | None, keys: list 
         nxt.append({"title": "Clear what is blocked", "text": f"{totals['blocked'] - len(esc_ids)} {'source needs' if totals['blocked'] - len(esc_ids) == 1 else 'sources need'} a decision from the client or the team: a corrected link, an answer, or confirmation to skip."})
     _xt = sum(len(g["items"]) for g in merged.values() if g["kind"] == "xtrium")
     if _xt:
-        nxt.append({"title": "Xtrium to unblock delivery", "text": f"{_xt} approved {'source cannot' if _xt == 1 else 'sources cannot'} be submitted until Xtrium fixes the record format or the contract it rejects. Each is listed with its reason."})
+        nxt.insert(0, {"title": "Xtrium to unblock delivery", "text": f"{_xt} approved {'source cannot' if _xt == 1 else 'sources cannot'} be submitted until Xtrium fixes the record format or the contract it rejects. Each is listed with its reason."})
     if stage_tot.get("ready_to_send"):
         nxt.append({"title": "Send approved work to Xtrium", "text": f"{stage_tot['ready_to_send']} approved {'source has' if stage_tot['ready_to_send'] == 1 else 'sources have'} not been submitted back to Xtrium yet."})
     nxt.append({"title": "Keep the peer-review structure", "text": "Continue independent peer review and the sign-off step for every new assignment."})

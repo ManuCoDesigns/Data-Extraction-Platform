@@ -77,8 +77,10 @@ function Dumbbell({ rows, w = 520 }: { rows: { label: string; a: number; b: numb
             <text x={0} y={y + 5} fontSize="18" fontWeight="700" fill={INK}>{r.label}</text>
             <line x1={X(r.a)} x2={X(r.b)} y1={y} y2={y} stroke={GREEN} strokeWidth="6" strokeLinecap="round" opacity=".35" />
             <circle cx={X(r.a)} cy={y} r="12" fill={AMBER} /><circle cx={X(r.b)} cy={y} r="12" fill={GREEN} />
-            <text x={X(r.a)} y={y - 22} textAnchor="middle" fontSize="15" fontWeight="700" fill={AMBER}>{p1(r.a)}</text>
-            <text x={X(r.b)} y={y - 22} textAnchor="middle" fontSize="15" fontWeight="700" fill={GREEN}>{p1(r.b)}</text>
+            {Math.abs(r.a - r.b) < 1.5
+              ? <text x={X(r.b)} y={y - 22} textAnchor="middle" fontSize="15" fontWeight="700" fill={GREEN}>{Math.abs(r.a - r.b) < 0.05 ? p1(r.b) : `${p1(r.a)} → ${p1(r.b)}`}</text>
+              : <><text x={X(r.a)} y={y - 22} textAnchor="middle" fontSize="15" fontWeight="700" fill={AMBER}>{p1(r.a)}</text>
+                <text x={X(r.b)} y={y - 22} textAnchor="middle" fontSize="15" fontWeight="700" fill={GREEN}>{p1(r.b)}</text></>}
           </g>
         )
       })}
@@ -360,7 +362,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
 
       {/* 4. quality */}
       {hasQuality && (
-        <Frame n={next()} project={project} title={`Review lifts accuracy from ${p1(T.first_pass_accuracy)} to ${p1(T.final_accuracy)}`} lede={`Checked against the real sources across ${nf(T.fields)} fields. ${returned ? `${plural(returned, 'record', 'records')} of ${recsAll} (${Math.round((100 * returned) / Math.max(1, recsAll))}%) went back for correction.` : ''}`}>
+        <Frame n={next()} project={project} title={Math.abs((T.final_accuracy ?? 0) - (T.first_pass_accuracy ?? 0)) < 0.05 ? `${p1(T.final_accuracy)} accurate, checked against the real sources` : `Review lifts accuracy from ${p1(T.first_pass_accuracy)} to ${p1(T.final_accuracy)}`} lede={`Checked against the real sources across ${nf(T.fields)} fields. ${returned ? `${plural(returned, 'record', 'records')} of ${recsAll} (${Math.round((100 * returned) / Math.max(1, recsAll))}%) went back for correction.` : ''}`}>
           <div style={{ display: 'grid', gridTemplateColumns: '250px 250px 1fr', gap: 30, alignItems: 'start' }}>
             <Panel style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 20 }}><Ring pct={T.first_pass_accuracy} size={210} stroke={24} color={AMBER} /><div style={{ fontSize: 16, fontWeight: 700, marginTop: 12 }}>Right first time</div><div style={{ fontSize: 13, color: MUTE }}>before review</div></Panel>
             <Panel style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 20 }}><Ring pct={T.final_accuracy} size={210} stroke={24} color={GREEN} /><div style={{ fontSize: 16, fontWeight: 700, marginTop: 12 }}>Accurate when delivered</div><div style={{ fontSize: 13, color: MUTE }}>after review and sign-off</div></Panel>
@@ -417,7 +419,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
         <div style={{ display: 'grid', gridTemplateColumns: '400px 1fr', gap: 36 }}>
           <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
             {(['link', 'nodata', 'question'] as const).map(k => <Panel key={k} style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '20px 24px' }}><div style={{ fontFamily: SERIF, fontSize: 48, fontWeight: 700, color: chCount(k) ? BLUE : '#a9b6cc', width: 54 }}>{chCount(k)}</div><div style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.3 }}>{CH[k]}</div></Panel>)}
-            {e.observations?.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{e.observations.slice(0, 6).map((o: any) => <span key={o.kind} style={{ background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 20, padding: '6px 14px', fontSize: 14 }}>{o.label} <b>{o.count}</b></span>)}</div>}
+            {e.observations?.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>{e.observations.slice(0, 4).map((o: any) => <span key={o.kind} style={{ background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 20, padding: '6px 14px', fontSize: 14 }}>{o.label} <b>{o.count}</b></span>)}</div>}
           </div>
           <div>
             <H3>{e.qa.answered} of {e.qa.answered + e.qa.open} client questions answered{e.qa.open ? `, ${e.qa.open} still open` : ''}</H3>
@@ -434,6 +436,21 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
 
       {/* each batch on its own */}
       {batches.flatMap((b: any) => batchSlides(b))}
+
+      {/* what is holding delivery up */}
+      {blockedItems.length > 0 && (
+        <Frame n={next()} project={project} title={`${plural(blockedItems.length, 'source is', 'sources are')} held up, and what each one needs`} lede="These are approved or in progress but cannot be delivered yet. Each has a named reason and a next step.">
+          <div style={{ display: 'grid', gap: 12 }}>
+            {blockedItems.slice(0, 6).map((i: any, k: number) => (
+              <div key={k} style={{ display: 'grid', gridTemplateColumns: '330px 1fr 330px', gap: 24, alignItems: 'start', background: k % 2 ? '#f8faff' : PALE, borderRadius: 14, padding: '14px 22px', borderLeft: `5px solid ${/Xtrium cannot|Approved, but/.test(i.why) ? RED : AMBER}` }}>
+                <div><div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{i.item_no ? `#${i.item_no} ` : ''}{clip(i.name, 60)}</div>{i.batch && <div style={{ fontSize: 13, color: MUTE, marginTop: 3 }}>{i.batch}</div>}</div>
+                <div><div style={{ fontSize: 16, fontWeight: 700, color: INK }}>{i.why}</div>{i.detail && <div style={{ fontSize: 14, color: MUTE, lineHeight: 1.4, marginTop: 3 }}>{clip(String(i.detail).replace(/^#\d+[^:]*:\s*/, ''), 190)}</div>}</div>
+                <div style={{ fontSize: 15, color: BLUE, fontWeight: 600, lineHeight: 1.4 }}>{i.need}</div>
+              </div>))}
+            {blockedItems.length > 6 && <div style={{ fontSize: 14, color: MUTE }}>and {blockedItems.length - 6} more, listed in the appendix tables.</div>}
+          </div>
+        </Frame>
+      )}
 
       {/* what comes next */}
       <Frame n={next()} project={project} title="What comes next">
