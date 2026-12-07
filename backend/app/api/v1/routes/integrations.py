@@ -371,7 +371,7 @@ class MarkHandedOffRequest(BaseModel):
     note: str = ""
 
 
-@router.post("/xtrium/sources/{source_id}/mark-handed-off")
+@router.post("/sources/{source_id}/mark-handed-off")
 def mark_handed_off(
     source_id: str,
     payload: MarkHandedOffRequest,
