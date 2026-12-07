@@ -36,7 +36,7 @@ from app.db.session import get_db
 from app.core.security import get_current_user
 from app.models.all_models import (
     Source, SourceStatus, Project, User, ExtractionJob, ExtractedRecord,
-    ReviewStatus, AuditLog, AuditAction,
+    ReviewStatus, AuditLog, AuditAction, ClientQuestion,
 )
 from app.services.xtrium_client import xtrium_client, XtriumClientError
 from app.core.notify import notify, admin_user_ids, src_link, ACTION
@@ -1806,6 +1806,12 @@ async def submit_ready_bulk(
             results.append({**row, "state": "skipped", "reason": "No approved records"}); continue
         clean = [{k: v for k, v in (r.extracted_fields or {}).items() if not k.startswith("_")} for r in approved]
         body = {"records": clean} if len(clean) > 1 else clean[0]
+        # Not sent in bulk: Xtrium is known to refuse these, and one refusal (a 403 on an archived item) stops the whole run.
+        held_q = db.query(ClientQuestion).filter(ClientQuestion.source_id == s.id, ClientQuestion.status == "open", ClientQuestion.blocks_clock == True).first()  # noqa: E712
+        if held_q:
+            results.append({**row, "state": "skipped", "reason": f"Waiting on Xtrium: {held_q.question[:120]}"}); continue
+        if any(getattr(r, "is_escalation_only", False) for r in approved):
+            results.append({**row, "state": "skipped", "reason": "Escalated as nothing to extract. Send it with the single Submit if Xtrium still expects it"}); continue
         check = _check_payload(s, body)
         if not check["ok"]:
             results.append({**row, "state": "skipped", "reason": _incomplete_message(check)}); continue
