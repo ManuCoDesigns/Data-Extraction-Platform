@@ -186,7 +186,8 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
     const together = tt?.approved_together ?? 0
     const cov = b.sources.filter((s: any) => s.peers_done > 0).length
     const out: ReactNode[] = []
-    out.push(
+    // a batch that is 100% delivered is already in the side-by-side table, so it does not get its own ring page
+    if (b.totals.percent < 100) out.push(
       <Frame key={`${b.key}-a`} n={next()} project={project} title={`${nm}: ${b.totals.delivered} of ${b.totals.sources - (b.totals.blocked || 0)} ${b.totals.blocked ? 'valid sources ' : ''}delivered`} lede={b.key === 'other' ? undefined : `Pulled from Xtrium on ${dt(b.date)}${b.totals.blocked ? `, and ${plural(b.totals.blocked, 'source is', 'sources are')} pending client input` : ''}.`}>
         <div style={{ display: 'grid', gridTemplateColumns: '350px 1fr', gap: 44, alignItems: 'center', height: '100%' }}>
           <Panel style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Ring pct={b.totals.percent} size={290} stroke={30} label={`${b.totals.percent}%`} /></Panel>
