@@ -409,6 +409,19 @@ function SourceDetailInner() {
 
   const [pendingAdminTotal, setPendingAdminTotal] = useState(0)
   const [recordsTotal, setRecordsTotal] = useState(0)
+  const [unreviewedTotal, setUnreviewedTotal] = useState(0)
+  const handleReviewAll = async () => {
+    if (!sourceId) return
+    if (!await ask(`Review and approve all ${unreviewedTotal + pendingAdminTotal} remaining schema-valid record${unreviewedTotal + pendingAdminTotal === 1 ? '' : 's'} in "${source?.name}" as admin?\n\nEach one is logged as signed off by you.`, { confirmLabel: 'Approve all remaining', tone: 'warning' })) return
+    setBulkApproving(true)
+    try {
+      const res = await sourcesApi.adminApproveAll(sourceId, { include_pending: true })
+      toast.success(`${res.approved ?? 0} record${res.approved === 1 ? '' : 's'} approved`)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'Bulk approval failed')
+    } finally { setBulkApproving(false) }
+  }
   const [recordsPage, setRecordsPage] = useState(1)
   const [loadingMore, setLoadingMore] = useState(false)
   const loadMoreRecords = async () => {
@@ -542,6 +555,9 @@ function SourceDetailInner() {
     // The list above shows the first 200 records only; the real number waiting for sign-off comes from the server.
     sourcesApi.records(sourceId, { review_status: 'pending_admin_review', page_size: 1 })
       .then((r: any) => setPendingAdminTotal(r?.total ?? 0))
+      .catch(() => {})
+    sourcesApi.records(sourceId, { review_status: 'pending', validity: 'valid', page_size: 1 })
+      .then((r: any) => setUnreviewedTotal(r?.total ?? 0))
       .catch(() => {})
     projectsApi.listMembers(projectId)
       .then((m: any) => setMembers(m.map((x: any) => ({ id: x.user_id, full_name: x.full_name, email: x.email }))))
@@ -1391,6 +1407,12 @@ function SourceDetailInner() {
               <p className="text-sm text-gray-700 flex-1">
                 <strong className="text-gray-900">Source Approved</strong> — {(source.total_records ?? 0) > (source.approved_records ?? 0) ? `${source.approved_records ?? 0} of ${source.total_records} records are approved; the rest are not signed off yet.` : 'all records have been reviewed.'} Use <strong className="text-gray-900">Export Package</strong> to download.
               </p>
+              {isAdmin && unreviewedTotal + pendingAdminTotal > 0 && (
+                <Button size="sm" onClick={handleReviewAll} disabled={bulkApproving}
+                  style={{ background: '#2563eb', border: 'none', color: '#fff', flexShrink: 0 }}>
+                  <CheckCircle className="w-3.5 h-3.5" /> {bulkApproving ? 'Approving…' : `Review all remaining (${unreviewedTotal + pendingAdminTotal})`}
+                </Button>
+              )}
               <Button size="sm" onClick={handleExport} style={{ background: '#059669', border: 'none', color: '#fff', flexShrink: 0 }}>
                 <Download className="w-3.5 h-3.5" /> Export Package
               </Button>
@@ -1411,6 +1433,12 @@ function SourceDetailInner() {
                       : 'Click any record below to open the review panel. Use ✓ Approve or ✗ Send Back on each record.'}
                   </p>
                 </div>
+                {isAdmin && unreviewedTotal > 0 && (
+                  <Button size="sm" onClick={handleReviewAll} disabled={bulkApproving || adminReviewing}
+                    style={{ background: '#2563eb', border: 'none', color: '#fff', flexShrink: 0 }}>
+                    <CheckCircle className="w-3.5 h-3.5" /> {bulkApproving ? 'Approving…' : `Review all remaining (${unreviewedTotal + pendingAdminTotal})`}
+                  </Button>
+                )}
                 {isAdmin && pendingAdminCount > 0 && (
                   <Button size="sm" onClick={handleApproveAll} disabled={bulkApproving || adminReviewing}
                     style={{ background: '#16a34a', border: 'none', color: '#fff', flexShrink: 0 }}>
