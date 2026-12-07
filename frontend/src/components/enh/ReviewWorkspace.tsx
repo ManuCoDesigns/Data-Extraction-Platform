@@ -686,6 +686,9 @@ function RecordBar({ sourceId, rec, todoLeft, onDone, onAdvance, onPick }: { sou
                 <Button size="sm" variant="secondary" onClick={() => setMode('comment')}>Comment</Button>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => setMode('return')}><span className="hidden sm:inline">Return for correction</span><span className="sm:hidden">Return</span></Button>
                 <Button size="sm" variant="success" disabled={busy || status === 'approved'} onClick={() => run(() => sourcesApi.adminReview(sourceId, rec.record_id, { action: 'approve', note: '' }), 'Record approved', true)}>{status === 'approved' ? 'Approved' : <><span className="hidden sm:inline">Approve record</span><span className="sm:hidden">Approve</span></>}</Button>
+                <Button size="sm" variant="secondary" disabled={busy} title="Admin sign-off on every record in this source that has not been returned, rejected or submitted"
+                  onClick={() => { if (window.confirm('Approve every remaining record in this source that is not returned, rejected or submitted? Records with open errors should be returned first.')) run(() => sourcesApi.adminApproveAll(sourceId, { include_pending: true }), 'All remaining records approved') }}>
+                  <span className="hidden sm:inline">Approve all remaining</span><span className="sm:hidden">All</span></Button>
               </>}
         </span>
       </div>

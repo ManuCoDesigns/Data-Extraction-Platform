@@ -1984,13 +1984,19 @@ def admin_approve_all_records(
 
     note = payload.get("note", "") or ""
     record_ids = payload.get("record_ids")
+    # include_pending: also sign off records no reviewer has approved yet (the admin's final review covers them).
+    # Rejected/returned/quarantined/escalated records are never touched.
+    statuses = [ReviewStatus.PENDING_ADMIN_REVIEW]
+    if payload.get("include_pending"):
+        statuses.append(ReviewStatus.PENDING)
 
     q = (
         db.query(ExtractedRecord)
         .join(ExtractionJob, ExtractedRecord.job_id == ExtractionJob.id)
         .filter(
             ExtractionJob.source_id == source_id,
-            ExtractedRecord.review_status == ReviewStatus.PENDING_ADMIN_REVIEW,
+            ExtractedRecord.review_status.in_(statuses),
+            ExtractedRecord.is_submitted == False,
         )
     )
     if record_ids:
@@ -2009,7 +2015,7 @@ def admin_approve_all_records(
         db.add(AuditLog(
             user_id=current_user.id, project_id=source.project_id, record_id=record.id,
             action=AuditAction.RECORD_ADMIN_REVIEWED,
-            after_value={"action": "approved", "note": note, "bulk": True},
+            after_value={"action": "approved", "note": note, "bulk": True, "include_pending": bool(payload.get("include_pending"))},
         ))
 
     db.flush()
