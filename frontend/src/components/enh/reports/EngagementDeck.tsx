@@ -248,16 +248,16 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       const v = tt.validation, c = tt.corrections
       const bl = b.blocked.flatMap((g: any) => g.items.map((i: any) => ({ ...i, why: niceReason(g.title), need: g.need })))
       out.push(
-        <Frame key={`${b.key}-d`} n={next()} project={project} title={`${nm}: how review went`} lede={`${c.records_returned ? `${plural(c.records_returned, 'record', 'records')} came back for correction and were fixed before delivery.` : 'No records had to be sent back.'} Sending work back is the review doing its job.`}>
+        <Frame key={`${b.key}-d`} n={next()} project={project} title={`${nm}: how review went`} lede={`${c.records_returned ? `${plural(c.records_returned, 'record', 'records')} came back for correction and ${c.records_returned === 1 ? 'was' : 'were'} fixed before delivery.` : 'No records had to be sent back.'} Sending work back is the review doing its job.`}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: 34 }}>
             <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
-              <Panel style={{ padding: '24px 28px' }}><Big size={52} v={String(v.peer.submitted)} l={`peer reviews submitted${v.peer.turnaround_days ? `, ${v.peer.turnaround_days.avg} days on average after submission` : ''}`} c={DEEP} /></Panel>
+              <Panel style={{ padding: '24px 28px' }}><Big size={52} v={String(v.peer.submitted)} l={`peer reviews submitted${v.peer.turnaround_days ? (v.peer.turnaround_days.avg >= 0.5 ? `, ${v.peer.turnaround_days.avg} days on average after submission` : ', usually the same day') : ''}`} c={DEEP} /></Panel>
               {v.admin.hours && v.admin.hours.n >= 3 && <Panel style={{ padding: '24px 28px' }}><Big size={52} v={hrs(v.admin.hours.avg)} l={`average from sending to an admin decision, over ${v.admin.hours.n} decisions`} c={GREEN} /></Panel>}
-              <Panel style={{ padding: '24px 28px' }}><Big size={52} v={String(c.records_returned)} l={`${c.records_returned === 1 ? 'record' : 'records'} returned across ${plural(c.sources_returned, 'source', 'sources')}, with ${c.notes} reviewer notes${c.resets ? `, ${c.resets} reset to start again` : ''}`} c={c.records_returned ? AMBER : GREEN} /></Panel>
+              <Panel style={{ padding: '24px 28px' }}><Big size={52} v={String(c.records_returned)} l={`${c.records_returned === 1 ? 'record' : 'records'} returned across ${plural(c.sources_returned, 'source', 'sources')}${c.notes ? `, with ${c.notes} reviewer ${c.notes === 1 ? 'note' : 'notes'}` : ''}${c.resets ? `, ${c.resets} reset to start again` : ''}`} c={c.records_returned ? AMBER : GREEN} /></Panel>
             </div>
             <div>
               <H3>Fields reviewers commented on most</H3>
-              {c.top_fields.length ? <Bars labelW={210} color={AMBER} gap={22} rows={c.top_fields.slice(0, 6).map((f: any) => ({ label: f.field.replace(/_/g, ' '), v: f.count }))} /> : <p style={{ color: MUTE, fontSize: 16 }}>Reviewers returned work without field-level notes.</p>}
+              {c.top_fields.length ? <Bars labelW={210} color={AMBER} gap={22} rows={c.top_fields.slice(0, 6).map((f: any) => ({ label: f.field.replace(/_/g, ' '), v: f.count }))} /> : <p style={{ color: MUTE, fontSize: 16 }}>{c.records_returned ? 'Reviewers returned work without field-level notes.' : 'No field-level corrections were needed.'}</p>}
             </div>
           </div>
           {bl.length > 0 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff6e0', border: '1px solid #f3d99a', borderRadius: 14, padding: '14px 22px', fontSize: 16, lineHeight: 1.5 }}>
@@ -346,15 +346,15 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
                   <tr key={b.key} style={{ background: i % 2 ? '#f8faff' : '#fff' }}>
                     <td style={{ padding: '22px 8px', whiteSpace: 'nowrap', fontWeight: 700 }}>{bname(b)}</td>
                     <td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{dshort(b.date)}</td>
-                    <td style={{ padding: '22px 8px', whiteSpace: 'nowrap', fontWeight: 700, color: b.totals.delivered === b.totals.sources ? GREEN : AMBER }}>{b.totals.delivered} of {b.totals.sources}</td>
+                    <td style={{ padding: '22px 8px', whiteSpace: 'nowrap', fontWeight: 700, color: b.totals.delivered === b.totals.sources ? GREEN : AMBER }}>{b.totals.delivered} of {b.totals.sources - (b.totals.blocked || 0)}</td>
                     <td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{nf(b.totals.records_approved)}</td>
                     <td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{b.times?.dates?.deliver_days ?? '–'}</td>
                     <td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{b.times?.corrections?.records_returned ?? '–'}</td>
                   </tr>))}
-                  {real.length > 1 && <tr style={{ borderTop: `2px solid ${INK}`, fontWeight: 800 }}><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>Together</td><td /><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{T.delivered} of {T.sources}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{nf(T.records_approved)}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{spanDays ?? '–'}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{returned}</td></tr>}
+                  {real.length > 1 && <tr style={{ borderTop: `2px solid ${INK}`, fontWeight: 800 }}><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>Together</td><td /><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{T.delivered} of {validN}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{nf(T.records_approved)}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{spanDays ?? '–'}</td><td style={{ padding: '22px 8px', whiteSpace: 'nowrap' }}>{returned}</td></tr>}
                 </tbody>
               </table>
-              <div style={{ fontSize: 13, color: MUTE, marginTop: 8 }}>Days is from the pull to the last source sent back to Xtrium. Returned is records sent back for correction.</div>
+              <div style={{ fontSize: 13, color: MUTE, marginTop: 8 }}>Delivered is counted against valid sources; sources pending client input are explained on their own pages. Days is from the pull to delivery. Returned is records sent back for correction.</div>
             </div>
           </div>
         </Frame>

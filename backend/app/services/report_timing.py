@@ -175,7 +175,7 @@ def build(db: Session, sources: list, not_delivered=None) -> dict:
     subs = [_aw(s.extraction_completed_at) for s in sources if s.extraction_completed_at]
     pulls = [_aw(s.created_at) for s in sources if s.created_at]
     apps = [_aw(s.approved_at) for s in dsrc if s.approved_at and s.status == SourceStatus.APPROVED]
-    adm_times = [_aw(r.admin_reviewed_at) for rs in rec_by_src.values() for r in rs if r.admin_reviewed_at]
+    adm_times = [min(_aw(r.admin_reviewed_at) for r in rs if r.admin_reviewed_at) for rs in rec_by_src.values() if any(r.admin_reviewed_at for r in rs)]   # each source's first admin review, so re-approvals after a correction do not push the date out
     peer_times = [_aw(p.submitted_at) for s in sources for p in s.peer_reviews if p.status == "submitted" and p.submitted_at]
     ret_times = [ts for evs in ev.values() for ts, a in evs if a == AuditAction.RECORD_RETURNED_FOR_CORRECTION]
     ms = []
@@ -198,7 +198,7 @@ def build(db: Session, sources: list, not_delivered=None) -> dict:
     add("admin", "Admin review", med(adm_times), (f"First approvals. {returned_records or len(ret_times)} {'record' if (returned_records or len(ret_times)) == 1 else 'records'} returned for correction." if ret_times else "First approvals."), max(ret_times) if ret_times else None)
     add("peer", "Peer review", med(peer_times), f"{len(peer_times)} peer {'review' if len(peer_times) == 1 else 'reviews'} submitted.", max(peer_times) if peer_times else None)
     done = len(apps) == len(sources) and not nd
-    add("approved", "Approved" if done else "Approved so far", med(apps), f"All {len(sources)} sources approved on the platform." if done else f"{len(apps)} of {len(sources)} sources approved" + (f"; {len(nd)} escalated to Xtrium for a decision." if nd else "."))
+    add("approved", "Approved" if done else "Approved so far", med(apps), f"All {len(sources)} sources approved on the platform." if done else f"{len(apps)} of {len(sources)} sources approved" + (f"; {len(nd)} pending client input." if nd else "."))
     sent = [(_aw(s.xtrium_submitted_at), int(getattr(s, "xtrium_submit_count", 0) or 0)) for s in dsrc if s.xtrium_submitted_at]
     twice = sum(1 for _, c_ in sent if c_ > 1)
     add("xtrium", "Reported to Xtrium", med([t_ for t_, _ in sent]),
