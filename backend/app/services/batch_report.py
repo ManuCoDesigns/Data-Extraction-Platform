@@ -127,8 +127,14 @@ def assemble(db: Session, user: User, srcs: list, key: str, sc: dict | None) -> 
     for sid in esc:
         blocked.setdefault(sid, {"kind": "nodata", "reason": "Escalated by the extractor", "detail": "Escalated to Xtrium: waiting for their decision"})
     asks = {}
+    stuck = {}   # approved sources Xtrium cannot take yet: an open blocking item is tied to them
     for cq in db.query(ClientQuestion).filter(ClientQuestion.source_id.in_(ids), ClientQuestion.status == "open").all():
         asks.setdefault(cq.source_id, []).append(cq.question)
+        if cq.blocks_clock:
+            stuck.setdefault(cq.source_id, []).append(cq.question)
+    for s in mine:
+        if s.status == SourceStatus.APPROVED and not s.xtrium_submitted_at and s.id in stuck and s.id not in blocked:
+            blocked[s.id] = {"kind": "xtrium", "reason": "Approved, but Xtrium cannot take it yet", "detail": " / ".join(stuck[s.id])[:220]}
 
     for s in mine:
         if s.id in asks and s.id not in blocked and s.status != SourceStatus.APPROVED:
@@ -192,7 +198,7 @@ def assemble(db: Session, user: User, srcs: list, key: str, sc: dict | None) -> 
     for s in mine:
         b = blocked.get(s.id)
         if b:
-            need = {"link": "A corrected link, or OK to skip", "question": "An answer to the open questions", "observed": obs.NEED.get(b.get("group"), "A decision on this source")}.get(b["kind"], "Confirm there is nothing to extract, or a different source")
+            need = {"link": "A corrected link, or OK to skip", "question": "An answer to the open questions", "xtrium": "Xtrium to fix the spec or tell us how to deliver", "observed": obs.NEED.get(b.get("group"), "A decision on this source")}.get(b["kind"], "Confirm there is nothing to extract, or a different source")
             g = groups.setdefault((b["kind"], b["reason"]), {"kind": b["kind"], "title": b["reason"], "need": need, "items": []})
             g["items"].append({"source_id": s.id, "project_id": s.project_id, "name": s.name, "item_no": s.external_ref_id, "detail": b["detail"]})
     blocked_groups = sorted(groups.values(), key=lambda g: -len(g["items"]))
@@ -391,6 +397,9 @@ def engagement(db: Session, user: User, srcs: list, sc: dict | None, keys: list 
         nxt.append({"title": "Xtrium to decide on escalations", "text": f"{len(esc_ids)} {'source was' if len(esc_ids) == 1 else 'sources were'} escalated and {'is' if len(esc_ids) == 1 else 'are'} not counted as delivered. We need Xtrium to reassign, correct or remove {'it' if len(esc_ids) == 1 else 'them'}."})
     if totals["blocked"] - len(esc_ids) > 0:
         nxt.append({"title": "Clear what is blocked", "text": f"{totals['blocked'] - len(esc_ids)} {'source needs' if totals['blocked'] - len(esc_ids) == 1 else 'sources need'} a decision from the client or the team: a corrected link, an answer, or confirmation to skip."})
+    _xt = sum(len(g["items"]) for g in merged.values() if g["kind"] == "xtrium")
+    if _xt:
+        nxt.append({"title": "Xtrium to unblock delivery", "text": f"{_xt} approved {'source cannot' if _xt == 1 else 'sources cannot'} be submitted until Xtrium fixes the record format or the contract it rejects. Each is listed with its reason."})
     if stage_tot.get("ready_to_send"):
         nxt.append({"title": "Send approved work to Xtrium", "text": f"{stage_tot['ready_to_send']} approved {'source has' if stage_tot['ready_to_send'] == 1 else 'sources have'} not been submitted back to Xtrium yet."})
     nxt.append({"title": "Keep the peer-review structure", "text": "Continue independent peer review and the sign-off step for every new assignment."})
