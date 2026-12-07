@@ -134,7 +134,7 @@ def assemble(db: Session, user: User, srcs: list, key: str, sc: dict | None) -> 
             stuck.setdefault(cq.source_id, []).append(cq.question)
     for s in mine:
         if s.status == SourceStatus.APPROVED and not s.xtrium_submitted_at and s.id in stuck and s.id not in blocked:
-            blocked[s.id] = {"kind": "xtrium", "reason": "Approved, but Xtrium cannot take it yet", "detail": " / ".join(stuck[s.id])[:220]}
+            blocked[s.id] = {"kind": "xtrium", "reason": "Approved, but Xtrium cannot take it yet", "detail": " / ".join(stuck[s.id])[:420]}
 
     for s in mine:
         if s.id in asks and s.id not in blocked and s.status != SourceStatus.APPROVED:

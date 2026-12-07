@@ -491,7 +491,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
               </Panel>
               <Panel>
                 <H3>What we did</H3>
-                <ol style={{ margin: 0, paddingLeft: 22, fontSize: 16, lineHeight: 1.55, color: INK }}>{did.map((x, k) => <li key={k} style={{ marginBottom: 6 }}>{x}</li>)}</ol>
+                <ol style={{ margin: 0, paddingLeft: 24, fontSize: 16, lineHeight: 1.55, color: INK, listStyle: 'decimal' }}>{did.map((x, k) => <li key={k} style={{ marginBottom: 6 }}>{x}</li>)}</ol>
               </Panel>
               <Panel style={{ gridColumn: '1 / span 2' }}>
                 <H3>What happens next</H3>
