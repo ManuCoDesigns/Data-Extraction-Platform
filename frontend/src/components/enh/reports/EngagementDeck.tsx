@@ -292,7 +292,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       <RefFiller />
       {/* cover */}
       <div className="deck-slide" style={{ width: SLIDE.w, height: SLIDE.h, position: 'relative', overflow: 'hidden', background: `linear-gradient(135deg, ${BLUE} 0%, ${DEEP} 100%)`, color: '#fff', fontFamily: SANS }}>
-        <div style={{ position: 'absolute', right: 90, top: 110 }}><Ring pct={pct} size={430} stroke={34} color="#fff" track="rgba(255,255,255,.2)" label={`${pct}%`} sub="of sources delivered" textColor="#fff" /></div>
+        <div style={{ position: 'absolute', right: 90, top: 110 }}><Ring pct={pct} size={430} stroke={34} color="#fff" track="rgba(255,255,255,.2)" label={`${pct}%`} sub={`${T.delivered} of ${T.sources} sources delivered`} textColor="#fff" />{T.sources - T.delivered > 0 && <div style={{ width: 430, marginTop: 18, fontSize: 17, lineHeight: 1.5, opacity: .92, textAlign: 'center' }}>Delivered means submitted to Xtrium. The other {T.sources - T.delivered} are approved or waiting and explained on their own pages.</div>}</div>
         <div style={{ position: 'absolute', left: 80, top: 64 }}><span style={{ background: '#fff', color: '#1f2937', borderRadius: 12, padding: '9px 20px', fontWeight: 800, fontSize: 20 }}>Careerflow.ai</span></div>
         <div style={{ position: 'absolute', left: 80, top: 230, width: 640 }}>
           <div style={{ fontSize: 20, opacity: .85, marginBottom: 14 }}>Data extraction report</div>
