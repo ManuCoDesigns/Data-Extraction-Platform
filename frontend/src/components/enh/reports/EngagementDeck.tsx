@@ -53,8 +53,10 @@ function RefFiller() {
 }
 
 /** Where the records for a blocked source were shared, so the client can pick them up. Add an entry when a package is shared. */
-const HANDOFF_FOLDER = 'https://drive.google.com/drive/folders/1cHcyasnA-_lSuZfX1xbypllHSjnG2Ju1?usp=sharing'
-const HANDOFF: Record<string, string> = { '1193': HANDOFF_FOLDER, '1195': HANDOFF_FOLDER }
+const HANDOFF: Record<string, string> = {
+  '1193': 'https://drive.google.com/file/d/1Z1-FBiqPehHXhSRtp-Y0khnT7hUKXWS3/view?usp=sharing',
+  '1195': 'https://drive.google.com/file/d/1HGFD--F8jlX4lfG6xKNt9FnDzr2Mbe6g/view?usp=sharing',
+}
 
 const Panel = ({ children, style }: { children: ReactNode; style?: CSSProperties }) => <div style={{ background: PALE, borderRadius: 16, padding: 24, ...style }}>{children}</div>
 const Big = ({ v, l, c = BLUE, size = 56 }: { v: string; l: string; c?: string; size?: number }) => <div><div style={{ fontFamily: SERIF, fontSize: size, fontWeight: 700, color: c, lineHeight: 1, letterSpacing: -1 }}>{v}</div><div style={{ fontSize: 16, color: MUTE, marginTop: 7, lineHeight: 1.35 }}>{l}</div></div>
