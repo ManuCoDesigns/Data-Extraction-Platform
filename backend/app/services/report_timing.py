@@ -175,34 +175,42 @@ def build(db: Session, sources: list, not_delivered=None) -> dict:
     subs = [_aw(s.extraction_completed_at) for s in sources if s.extraction_completed_at]
     pulls = [_aw(s.created_at) for s in sources if s.created_at]
     apps = [_aw(s.approved_at) for s in dsrc if s.approved_at and s.status == SourceStatus.APPROVED]
-    first_adm = min([_aw(r.admin_reviewed_at) for rs in rec_by_src.values() for r in rs if r.admin_reviewed_at] or [None])
+    adm_times = [_aw(r.admin_reviewed_at) for rs in rec_by_src.values() for r in rs if r.admin_reviewed_at]
     peer_times = [_aw(p.submitted_at) for s in sources for p in s.peer_reviews if p.status == "submitted" and p.submitted_at]
     ret_times = [ts for evs in ev.values() for ts, a in evs if a == AuditAction.RECORD_RETURNED_FOR_CORRECTION]
     ms = []
 
+    def med(xs):
+        """Median moment of a list of datetimes, so one early or late source does not stretch a batch's dates."""
+        xs = sorted(xs)
+        if not xs:
+            return None
+        n = len(xs)
+        return xs[n // 2] if n % 2 else xs[n // 2 - 1] + (xs[n // 2] - xs[n // 2 - 1]) / 2
+
     def add(key, label, at, detail, at2=None):
         if at:
-            ms.append({"key": key, "label": label, "at": _iso(at), "at_end": _iso(at2) if at2 and _aw(at2).date() != _aw(at).date() else None, "detail": detail})
+            ms.append({"key": key, "label": label, "at": _iso(at), "at_end": None, "detail": detail})
 
-    add("pulled", "Pulled", min(pulls) if pulls else None, f"{len(sources)} sources arrive from Xtrium.", max(pulls) if pulls else None)
-    add("started", "Extraction starts", min(starts) if starts else None, f"{len({s.assigned_extractor_id for s in sources if s.assigned_extractor_id})} extractors begin on their own sources.")
-    add("first_sub", "First submission", min(subs) if subs else None, "The first source goes to review.")
-    add("admin", "Admin review", first_adm, (f"First approvals. {returned_records or len(ret_times)} {'record' if (returned_records or len(ret_times)) == 1 else 'records'} returned for correction." if ret_times else "First approvals."), max(ret_times) if ret_times else None)
-    add("peer", "Peer review", min(peer_times) if peer_times else None, f"{len(peer_times)} peer {'review' if len(peer_times) == 1 else 'reviews'} submitted.", max(peer_times) if peer_times else None)
+    add("pulled", "Pulled", med(pulls), f"{len(sources)} sources arrive from Xtrium (median date).")
+    add("started", "Extraction starts", med(starts), f"{len({s.assigned_extractor_id for s in sources if s.assigned_extractor_id})} extractors begin on their own sources (median date).")
+    add("first_sub", "First submission", med(subs), "Half the sources have gone to review by this date (median).")
+    add("admin", "Admin review", med(adm_times), (f"Median approval date. {returned_records or len(ret_times)} {'record' if (returned_records or len(ret_times)) == 1 else 'records'} returned for correction." if ret_times else "Median approval date."), max(ret_times) if ret_times else None)
+    add("peer", "Peer review", med(peer_times), f"{len(peer_times)} peer {'review' if len(peer_times) == 1 else 'reviews'} submitted.", max(peer_times) if peer_times else None)
     done = len(apps) == len(sources) and not nd
-    add("approved", "Approved" if done else "Approved so far", max(apps) if apps else None, f"All {len(sources)} sources approved on the platform." if done else f"{len(apps)} of {len(sources)} sources approved" + (f"; {len(nd)} escalated to Xtrium for a decision." if nd else "."))
+    add("approved", "Approved" if done else "Approved so far", med(apps), f"All {len(sources)} sources approved on the platform." if done else f"{len(apps)} of {len(sources)} sources approved" + (f"; {len(nd)} escalated to Xtrium for a decision." if nd else "."))
     sent = [(_aw(s.xtrium_submitted_at), int(getattr(s, "xtrium_submit_count", 0) or 0)) for s in dsrc if s.xtrium_submitted_at]
     twice = sum(1 for _, c_ in sent if c_ > 1)
-    add("xtrium", "Reported to Xtrium", min(t_ for t_, _ in sent) if sent else None,
+    add("xtrium", "Reported to Xtrium", med([t_ for t_, _ in sent]),
         f"{len(sent)} {'source' if len(sent) == 1 else 'sources'} sent back" + (f", {twice} of them a second time with corrected values." if twice else "."), max(t_ for t_, _ in sent) if sent else None)
-    rng = lambda xs: [_iso(min(xs)), _iso(max(xs))] if xs else None
+    rng = lambda xs: [_iso(med(xs)), _iso(med(xs))] if xs else None
     sent_t = [t_ for t_, _ in sent]
-    end_ = max(sent_t) if sent_t else (max(apps) if apps else None)
+    end_ = med(sent_t) if sent_t else (med(apps) if apps else None)
     dates = {"pulled": rng(pulls), "started": rng(starts), "submitted": rng(subs), "approved": rng(apps), "xtrium": rng(sent_t),
-             "work_days": _days(min(pulls), max(subs)) if pulls and subs else None,            # pull to the last source sent for review
-             "deliver_days": _days(min(pulls), end_) if pulls and end_ and (done or sent_t) else None}    # pull to the last source sent back or approved
+             "work_days": _days(med(pulls), med(subs)) if pulls and subs else None,            # median pull to median sent for review
+             "deliver_days": _days(med(pulls), end_) if pulls and end_ and (done or sent_t) else None}    # pull to the last source sent back or approved
     ms.sort(key=lambda m: m["at"])
-    span = _days(min(pulls), max(apps)) if pulls and apps and done else None
+    span = _days(med(pulls), med(apps)) if pulls and apps and done else None
 
     top_fields = sorted(({"field": k, "count": v} for k, v in fields.items()), key=lambda x: -x["count"])[:8]
     return {

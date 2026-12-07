@@ -223,7 +223,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
         stat(tt.validation.peer.submitted, 'peer reviews submitted', DEEP),
       ].filter(Boolean) as St[]
       out.push(
-        <Frame key={`${b.key}-b`} n={next()} project={project} title={`${nm}: ${dl != null ? `${dl} days from pull to delivery` : 'how the work moved'}`} lede={`${story}.${together ? ` ${plural(together, 'source was', 'sources were')} approved together in one sitting, so review times are left out.` : ''}`}>
+        <Frame key={`${b.key}-b`} n={next()} project={project} title={`${nm}: ${dl != null ? `${dl} days from pull to delivery` : 'how the work moved'}`} lede={`${story}. Dates are the median across the batch.${together ? ` ${plural(together, 'source was', 'sources were')} approved together in one sitting, so review times are left out.` : ''}`}>
           <div style={{ position: 'relative', paddingTop: 6 }}>
             <div style={{ position: 'absolute', left: 0, right: 0, top: 17, height: 4, background: LINE, borderRadius: 2 }} />
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${tt.milestones.length},1fr)`, gap: 12 }}>
@@ -384,7 +384,7 @@ export function EngagementDeck({ e, names = false }: { e: any; names?: boolean }
       )}
 
       {/* 4. quality */}
-      {hasQuality && Math.abs((T.final_accuracy ?? 0) - (T.first_pass_accuracy ?? 0)) >= 0.05 && (
+      {false && hasQuality && (
         <Frame n={next()} project={project} title={Math.abs((T.final_accuracy ?? 0) - (T.first_pass_accuracy ?? 0)) < 0.05 ? `${p1(T.final_accuracy)} accurate, checked against the real sources` : `Review lifts accuracy from ${p1(T.first_pass_accuracy)} to ${p1(T.final_accuracy)}`} lede={`Checked against the real sources across ${nf(T.fields)} fields. ${returned ? `${plural(returned, 'record', 'records')} of ${recsAll} (${Math.round((100 * returned) / Math.max(1, recsAll))}%) went back for correction.` : ''}`}>
           <div style={{ display: 'grid', gridTemplateColumns: '250px 250px 1fr', gap: 30, alignItems: 'start' }}>
             <Panel style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 20 }}><Ring pct={T.first_pass_accuracy} size={210} stroke={24} color={AMBER} /><div style={{ fontSize: 16, fontWeight: 700, marginTop: 12 }}>Right first time</div><div style={{ fontSize: 13, color: MUTE }}>before review</div></Panel>
