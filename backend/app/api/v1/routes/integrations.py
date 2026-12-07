@@ -365,6 +365,39 @@ async def submit_source_to_xtrium(
     return {**result, "records_submitted": len(approved_records), "bundled": len(approved_records) > 1}
 
 
+class MarkHandedOffRequest(BaseModel):
+    method: str = "Google Drive"
+    link: str = ""
+    note: str = ""
+
+
+@router.post("/xtrium/sources/{source_id}/mark-handed-off")
+def mark_handed_off(
+    source_id: str,
+    payload: MarkHandedOffRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Records that an approved source reached Xtrium outside the API (for example a shared Drive file).
+    Counts as delivered in reports. Admin only, approved sources only, and the hand-off is written to the audit log."""
+    _require_admin(current_user)
+    source = db.query(Source).filter(Source.id == source_id).first()
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+    if source.status != SourceStatus.APPROVED:
+        raise HTTPException(status_code=422, detail="Only approved sources can be marked as handed off.")
+    now = datetime.now(timezone.utc)
+    source.xtrium_submitted_at = now
+    source.xtrium_submit_count = int(source.xtrium_submit_count or 0) + 1
+    db.add(AuditLog(
+        user_id=current_user.id, project_id=source.project_id, source_id=source.id,
+        action=AuditAction.SOURCE_STATUS_CHANGED,
+        after_value={"stage": "xtrium_handoff", "method": payload.method, "link": payload.link, "note": payload.note},
+    ))
+    db.commit()
+    return {"ok": True, "xtrium_submitted_at": now.isoformat(), "method": payload.method, "link": payload.link}
+
+
 # ─── Report a scrape failure ─────────────────────────────────────────────────
 
 class FailRequest(BaseModel):

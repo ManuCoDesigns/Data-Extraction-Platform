@@ -408,6 +408,8 @@ export const xtriumApi = {
     api.post('/integrations/xtrium/pull', { project_id: projectId, batch_size: batchSize }).then(r => r.data),
   submit: (sourceId: string, notes = '') =>
     api.post(`/integrations/xtrium/sources/${sourceId}/submit`, { notes }).then(r => r.data),
+  markHandedOff: (sourceId: string, link: string, method = 'Google Drive', note = '') =>
+    api.post(`/integrations/xtrium/sources/${sourceId}/mark-handed-off`, { method, link, note }).then(r => r.data),
   reportFailure: (sourceId: string, failureReason: string, notes = '') =>
     api.post(`/integrations/xtrium/sources/${sourceId}/fail`, { failure_reason: failureReason, notes }).then(r => r.data),
   checkStatus: (sourceId: string) =>

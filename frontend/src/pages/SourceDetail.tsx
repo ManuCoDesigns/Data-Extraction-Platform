@@ -1150,6 +1150,16 @@ function SourceDetailInner() {
               <Zap className="w-3.5 h-3.5" /> Submit to Xtrium
             </Button>
           )}
+          {isFromXtrium && isAdmin && source.status === 'approved' && !(source as any).xtrium_submitted_at && (
+            <Button size="sm" variant="secondary" onClick={async () => {
+              const link = window.prompt('Link to the file you shared with Xtrium (e.g. Google Drive):')
+              if (!link) return
+              try { await xtriumApi.markHandedOff(sourceId!, link.trim()); toast.success('Marked as delivered to Xtrium by hand-off'); load() }
+              catch (err: any) { toast.error(err?.response?.data?.detail || 'Could not mark as handed off') }
+            }}>
+              Mark as sent by Drive
+            </Button>
+          )}
           <ActionMenu items={[
             { key: 'ask', label: 'Ask the client', icon: <MessageSquarePlus className="w-3.5 h-3.5" />, onClick: () => setShowAsk(true) },
             { key: 'activity', label: 'View activity', icon: <HistoryIcon className="w-3.5 h-3.5" />,
