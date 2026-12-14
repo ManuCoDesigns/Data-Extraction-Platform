@@ -793,7 +793,7 @@ def source_signals(source_id: str, db: Session = Depends(get_db), user: User = D
     return d
 
 
-def _review_data(db: Session, s: Source, full: bool, uid: str) -> dict:
+def _review_data(db: Session, s: Source, full: bool, uid: str, raw: bool = True) -> dict:
     schema = _schema_fields(db, s)
     req = _sop_for(s)
     sop_on = bool(req["known"] and req["required"])
@@ -893,7 +893,7 @@ def _review_data(db: Session, s: Source, full: bool, uid: str) -> dict:
             tot["comments"] += sum(1 for x in sig[name] if x["kind"] == "comment")
             tot["mentions"] += sum(1 for x in sig[name] if x["kind"] == "mention")
         risk = sum(f["weight"] for f in fields_out if not f["audit"])
-        out.append({"record_id": r.id, "record": _label(r, i), "fields": fields_out, "general": general, "risk": risk, "raw": (r.raw_text or "")[:20000],
+        out.append({"record_id": r.id, "record": _label(r, i), "fields": fields_out, "general": general, "risk": risk, "raw": (r.raw_text or "")[:20000] if raw else "",
                     "todo": sum(1 for f in fields_out if f["signals"] and not f["audit"]), "audited": sum(1 for f in fields_out if f["audit"]),
                     "review_status": getattr(r.review_status, "value", r.review_status), "admin_note": r.admin_review_note, "corrections": r.correction_count or 0,
                     "returned_at": r.last_returned_at.isoformat() if r.last_returned_at else None, "changed_since_return": _changed_since(r)})
@@ -1611,30 +1611,48 @@ async def submit_final_records(
 
 # ─── Download of peer-reviewed sources ─────────────────────────────────────────
 
+EXPORT_MAX_FIELDS = 400000   # past this the file is too big to build safely in one request
+
+
 @router.get("/export")
-def export_peer_reviewed(project_id: str | None = None, scope: str = Query("peer_done"), format: str = Query("xlsx"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """One file with every peer-reviewed source (or all sources), the peers' comments beside the data, ready to hand to an AI model."""
+def export_peer_reviewed(project_id: str | None = None, source_id: str | None = None, scope: str = Query("peer_done"), format: str = Query("xlsx"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """One file with every peer-reviewed source (or all sources), the peers' comments beside the data, ready to hand to an AI model.
+    Pass source_id for a single source. Each source is reduced to compact rows before the next is read, so memory stays flat."""
     from fastapi.responses import Response
     from app.services import quality_export as qx
     _need_lead(user)
     if format not in ("xlsx", "json"):
         raise HTTPException(status_code=422, detail="Choose xlsx or json.")
-    items = []
-    for s in sorted(_visible_sources(db, user, project_id).filter(Source.status != SourceStatus.NOT_STARTED).all(), key=lambda x: x.name.lower()):
+    parts, n_sources, n_fields = [], 0, 0
+    q_sources = _visible_sources(db, user, project_id).filter(Source.status != SourceStatus.NOT_STARTED)
+    if source_id:
+        q_sources = q_sources.filter(Source.id == source_id)
+    ids = [x.id for x in sorted(q_sources.all(), key=lambda x: x.name.lower())]
+    db.expunge_all()
+    for sid in ids:
+        s = db.get(Source, sid)
         total, done = _peer_state(s)
-        if scope == "peer_done" and not (total > 0 and done == total):
+        if scope == "peer_done" and not source_id and not (total > 0 and done == total):
             continue
-        rv = _review_data(db, s, True, user.id)
+        rv = _review_data(db, s, True, user.id, raw=False)
         pr = db.query(Project).filter(Project.id == s.project_id).first()
         ex = db.query(User).filter(User.id == s.assigned_extractor_id).first() if s.assigned_extractor_id else None
-        items.append({"source": s, "project": pr.name if pr else "", "extractor": ex.full_name if ex else "", "review": rv,
-                      "peer_rows": [{"name": p.user.full_name if p.user else "Peer reviewer", "status": p.status, "comment": (p.comment or ""), "when": qx._fmt(p.submitted_at)} for p in s.peer_reviews]})
-    if not items:
+        part = qx.collect([{"source": s, "project": pr.name if pr else "", "extractor": ex.full_name if ex else "", "review": rv,
+                            "peer_rows": [{"name": p.user.full_name if p.user else "Peer reviewer", "status": p.status, "comment": (p.comment or ""), "when": qx._fmt(p.submitted_at)} for p in s.peer_reviews]}])
+        del rv
+        db.expunge_all()   # let go of this source's records before reading the next
+        n_sources += 1
+        n_fields += len(part["fields"])
+        if n_fields > EXPORT_MAX_FIELDS:
+            raise HTTPException(status_code=422, detail=f"That is more than {EXPORT_MAX_FIELDS:,} fields, too many for one file. Pick one project or one source and download again.")
+        parts.append(part)
+    if not parts:
         raise HTTPException(status_code=404, detail="No peer-reviewed sources to download yet.")
-    data = qx.collect(items)
+    data = qx.merge(parts)
+    del parts
     stamp = enh.now_utc().strftime("%Y%m%d")
     if format == "json":
-        body, mt = qx.to_json(data, {"scope": scope, "sources": len(items), "generated": stamp}), "application/json"
+        body, mt = qx.to_json(data, {"scope": scope, "sources": n_sources, "generated": stamp}), "application/json"
     else:
         body, mt = qx.to_xlsx(data), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     return Response(content=body, media_type=mt, headers={"Content-Disposition": f'attachment; filename="peer_reviewed_sources_{stamp}.{format}"'})

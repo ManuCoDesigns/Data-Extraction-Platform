@@ -5,6 +5,7 @@ import json
 from datetime import timezone
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -76,37 +77,57 @@ def collect(items: list[dict]) -> dict:
     return {"sources": sources, "comments": comments, "fields": fields, "records": records}
 
 
+def merge(parts: list[dict]) -> dict:
+    """Join the output of collect() for several sources. Each source is collected on its own so only its compact rows are kept, never its full review data."""
+    out = {"sources": [], "comments": [], "fields": [], "records": []}
+    for p in parts:
+        for k in out:
+            out[k].extend(p[k])
+    out["fields"].sort(key=lambda x: (x["doubted"] != "yes", x["project"], x["source"], x["record"]))
+    return out
+
+
 def to_json(data: dict, meta: dict) -> bytes:
     return json.dumps({"about": README[0], "meta": meta, **data}, ensure_ascii=False, indent=1, default=str).encode("utf-8")
 
 
 def to_xlsx(data: dict) -> bytes:
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Read me"
-    for line in README:
-        ws.append([line])
-    ws["A1"].font = Font(bold=True, size=13)
+    # Write-only mode streams rows to the file instead of holding every cell in memory, so a big export no longer exhausts the server.
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("Read me")
     ws.column_dimensions["A"].width = 120
+    for i, line in enumerate(README):
+        if i == 0:
+            c = WriteOnlyCell(ws, value=line)
+            c.font = Font(bold=True, size=13)
+            ws.append([c])
+        else:
+            ws.append([line])
 
     def sheet(title, headers, rows):
         sh = wb.create_sheet(title)
-        sh.append([h for h, _ in headers])
-        for r in rows:
-            sh.append([_cell(r.get(k)) for _, k in headers])
-        for c in sh[1]:
-            c.font = Font(bold=True, color="FFFFFF")
-            c.fill = PatternFill("solid", fgColor="2563EB")
-        sh.freeze_panes = "A2"
-        sh.auto_filter.ref = sh.dimensions
         for i, (h, k) in enumerate(headers, 1):
             longest = max([len(str(h))] + [len(str(_cell(r.get(k)))) for r in rows[:200]])
             sh.column_dimensions[get_column_letter(i)].width = min(max(longest + 2, 10), 60)
-            for row in sh.iter_rows(min_row=2, min_col=i, max_col=i):
-                for c in row:
-                    c.alignment = Alignment(wrap_text=True, vertical="top")
-                    if isinstance(c.value, str) and c.value.startswith("="):
-                        c.data_type = "s"
+        sh.freeze_panes = "A2"
+        head = []
+        for h, _ in headers:
+            c = WriteOnlyCell(sh, value=h)
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = PatternFill("solid", fgColor="2563EB")
+            head.append(c)
+        sh.append(head)
+        for r in rows:
+            row = []
+            for _, k in headers:
+                v = _cell(r.get(k))
+                if isinstance(v, str) and v.startswith("="):   # never let a value run as a formula
+                    c = WriteOnlyCell(sh, value=v)
+                    c.data_type = "s"
+                    v = c
+                row.append(v)
+            sh.append(row)
+        sh.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{len(rows) + 1}"
         return sh
 
     sheet("Sources", [("Project", "project"), ("Source", "source"), ("Website", "website"), ("SOP", "sop"), ("Extractor", "extractor"), ("Peers", "peers"), ("Records", "records"),
