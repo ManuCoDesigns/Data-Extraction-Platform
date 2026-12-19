@@ -353,8 +353,8 @@ export const sourcesApi = {
   },
   records: (id: string, params?: object) =>
     api.get(`/sources/${id}/records`, { params }).then(r => r.data),
-  fixRecord: (sourceId: string, recordId: string, extracted_fields: object) =>
-    api.patch(`/sources/${sourceId}/records/${recordId}`, { extracted_fields }).then(r => r.data),
+  fixRecord: (sourceId: string, recordId: string, extracted_fields: object, replace = false) =>
+    api.patch(`/sources/${sourceId}/records/${recordId}`, { extracted_fields, replace }).then(r => r.data),
   deleteRecord: (sourceId: string, recordId: string) =>
     api.delete(`/sources/${sourceId}/records/${recordId}`).then(r => r.data),
   reviewRecord: (sourceId: string, recordId: string, action: 'approve' | 'reject', note?: string) =>

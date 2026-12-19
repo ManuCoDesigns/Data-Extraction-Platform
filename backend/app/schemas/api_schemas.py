@@ -344,6 +344,7 @@ class SourceUploadSummary(BaseModel):
 
 class SourceRecordFix(BaseModel):
     extracted_fields: dict
+    replace: bool = False   # true: the record becomes exactly extracted_fields, so deleted fields stay deleted
 
 
 class SourceRecordReview(BaseModel):
