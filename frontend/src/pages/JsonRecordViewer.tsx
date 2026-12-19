@@ -25,7 +25,7 @@ interface Props {
   sourceId: string; projectId: string
   isExtractor: boolean; isReviewer: boolean; isAdmin: boolean
   onAdminReview: (id: string, action: 'approve' | 'return', note?: string) => Promise<void>
-  onFix: (id: string, fields: Record<string, unknown>) => Promise<void>
+  onFix: (id: string, fields: Record<string, unknown>, replace?: boolean) => Promise<void>
   onReview: (id: string, action: 'approve' | 'reject', note?: string) => Promise<void>
   onNavigate: (index: number) => void; onClose: () => void
   signals?: Record<string, Signal[]>
@@ -440,7 +440,7 @@ export function JsonRecordViewer({
             record={record}
             sourceId={sourceId}
             canEdit={isExtractor}
-            onSave={async (fields) => { await onFix(record.id, fields); }}
+            onSave={async (fields) => { await onFix(record.id, fields, true); }}
           />
         </div>
       )}

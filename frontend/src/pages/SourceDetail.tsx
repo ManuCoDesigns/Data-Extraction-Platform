@@ -778,9 +778,9 @@ function SourceDetailInner() {
     }
   }
 
-  const handleFixRecord = async (recordId: string, fields: Record<string, unknown>) => {
+  const handleFixRecord = async (recordId: string, fields: Record<string, unknown>, replace = false) => {
     if (!sourceId) return
-    await sourcesApi.fixRecord(sourceId, recordId, fields)
+    await sourcesApi.fixRecord(sourceId, recordId, fields, replace)
     load()
   }
 

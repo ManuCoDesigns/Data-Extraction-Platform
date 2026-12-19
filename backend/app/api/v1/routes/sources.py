@@ -1777,11 +1777,12 @@ def fix_record(
     from app.services import record_locks as _rl  # fix_record.lock
     lock_override = _rl.assert_record_editable(source, record, current_user)
     before = dict(record.extracted_fields or {})
-    _changing = _rl.changed_keys(before, {**before, **payload.extracted_fields})
+    new_fields = dict(payload.extracted_fields) if payload.replace else {**before, **payload.extracted_fields}
+    _changing = _rl.changed_keys(before, new_fields)
     _blocked = _rl.fields_blocked(db, source, record, current_user, _changing)
     if _blocked:
         raise HTTPException(status_code=423, detail=_rl.blocked_message(_blocked, _rl.open_fields(db, source, record)))
-    record.extracted_fields = {**(record.extracted_fields or {}), **payload.extracted_fields}
+    record.extracted_fields = new_fields
     is_valid, errors = validate_record(record.extracted_fields, schema_fields)
     record.is_schema_valid = is_valid
     record.validation_errors = errors
