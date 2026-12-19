@@ -127,6 +127,9 @@ export function JsonEditor({ record, sourceId, canEdit, onSave, onClose }: Props
           mods[k] = true
         }
       }
+      // A deleted top-level key is a change too, otherwise Save stays disabled after removing fields
+      const removed = Object.keys(original as Record<string, unknown>).filter(k => !(k in parsed))
+      removed.forEach(k => { mods[k] = true })
       setModifiedKeys(mods)
       setIsDirty(Object.keys(mods).length > 0)
     } catch (e: any) {
